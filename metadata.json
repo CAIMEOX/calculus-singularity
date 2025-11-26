@@ -1,0 +1,5 @@
+{
+  "name": "Singularity",
+  "description": "A functional, geometric puzzle game based on formal logic rules. Push atoms, form propositions, and reduce expressions to solve puzzles.",
+  "requestFramePermissions": []
+}
