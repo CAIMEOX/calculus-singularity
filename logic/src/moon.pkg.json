@@ -1,0 +1,28 @@
+{
+    "link": {
+        "js": {
+            "exports": [
+                // Level DSL
+                "mk_atom",
+                "mk_implication",
+                "mk_wall",
+                "mk_and",
+                "mk_pi1",
+                "mk_pi2",
+                "mk_neg",
+                "new_level:newLevel",
+                "resize_level:resizeLevel",
+                "insert_grid:insertGrid",
+                "mk_X:mkX",
+                "mk_Y:mkY",
+                // Main Loop
+                "undo",
+                "create_backup:createBackup",
+                "restore_backup:restoreBackup",
+                "reset_level:resetLevel",
+                "update_model:updateModel",
+                "dispatch"
+            ]
+        }
+    }
+}

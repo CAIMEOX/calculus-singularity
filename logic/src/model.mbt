@@ -1,0 +1,258 @@
+///|
+using @list {type List, empty, cons}
+
+///|
+struct GameModel {
+  snapshot : Snapshot
+  history : List[Snapshot]
+  backups : List[Backup]
+}
+
+///|
+struct Backup {
+  timestamp : Int
+  model : Snapshot
+} derive(Eq)
+
+///|
+struct Level {
+  id : Int
+  name : String
+  description : String
+  width : Int
+  height : Int
+  playerStart : Position
+  boxes : Array[Box]
+  targets : Array[Target]
+} derive(ToJson, FromJson)
+
+///|
+struct Snapshot {
+  levelId : Int
+  width : Int
+  height : Int
+  player : Position
+  inputHistory : @list.List[Direction]
+  boxes : Array[Box]
+  targets : FixedArray[Target]
+  moveCount : Int
+  isSolved : Bool
+} derive(Eq)
+
+///|
+struct Target {
+  id : String
+  position : Position
+  required_kind : Kind?
+} derive(Eq, ToJson, FromJson)
+
+///|
+fn Snapshot::copy(self : Snapshot) -> Snapshot {
+  { ..self, boxes: self.boxes.copy() }
+}
+
+///|
+fn Position::get_next_pos(pos : Position, dir : Direction) -> Position {
+  match dir {
+    Direction::Up => { x: pos.x, y: pos.y - 1 }
+    Direction::Down => { x: pos.x, y: pos.y + 1 }
+    Direction::Left => { x: pos.x - 1, y: pos.y }
+    Direction::Right => { x: pos.x + 1, y: pos.y }
+  }
+}
+
+///|
+fn GameModel::is_out_of_bounds(model : GameModel, pos : Position) -> Bool {
+  pos.x < 0 ||
+  pos.y < 0 ||
+  pos.x >= model.snapshot.width ||
+  pos.y >= model.snapshot.height
+}
+
+///|
+fn GameModel::get_box_at(model : GameModel, pos : Position) -> Box? {
+  model.snapshot.boxes
+  .search_by(b => b.position == pos)
+  .map(idx => model.snapshot.boxes[idx])
+}
+
+///|
+pub fn compose_kinds(pusher : Kind, pushee : Kind) -> Kind? {
+  match (pusher, pushee) {
+    (Pi1, And(l, _)) | (And(l, _), Pi1) => Some(l)
+    (Pi2, And(_, r)) | (And(_, r), Pi2) => Some(r)
+    (Implication(l, r), k) if l == k => Some(r)
+    (k, Implication(l, r)) if r == k => Some(l)
+    (Implication(x, y), Implication(a, b)) if y == a => Some(Implication(x, b))
+    (Wall, _) | (_, Wall) => None
+    (x, y) => Some(And(x, y))
+  }
+}
+
+///|
+pub fn reset_level(level : Level) -> GameModel {
+  let snapshot = {
+    levelId: level.id,
+    width: level.width,
+    height: level.height,
+    player: level.playerStart,
+    boxes: level.boxes.copy(),
+    targets: FixedArray::from_array(level.targets),
+    moveCount: 0,
+    isSolved: false,
+    inputHistory: empty(),
+  }
+  { snapshot, history: empty(), backups: empty() }
+}
+
+///|
+pub fn undo(model : GameModel) -> GameModel {
+  guard model.history is More(snapshot, tail=history) else { model }
+  { snapshot, backups: model.backups, history }
+}
+
+///|
+pub fn create_backup(model : GameModel, timestamp : Int) -> GameModel {
+  {
+    snapshot: model.snapshot,
+    history: empty(),
+    backups: cons({ timestamp, model: model.snapshot.copy() }, model.backups),
+  }
+}
+
+///|
+pub fn restore_backup(model : GameModel, id : Int) -> GameModel {
+  let backup = model.backups.find(b => b.timestamp == id)
+  guard backup is Some(b) else { model }
+  { snapshot: b.model, history: empty(), backups: model.backups }
+}
+
+///|
+pub fn jump_to_history(model : GameModel, id : Int) -> GameModel {
+  let mvc = model.snapshot.moveCount
+  guard id < mvc else { model }
+  let id = if id < 0 { mvc - 1 } else { mvc - id - 1 }
+  let snapshot = model.history.unsafe_nth(id)
+  let restoreHistory = model.history.drop(id)
+  { snapshot, history: restoreHistory, backups: model.backups }
+}
+
+///|
+pub fn GameModel::check_win_condition(model : GameModel) -> GameModel {
+  let solved = model.snapshot.targets.all(t => {
+    let box_at_target = model.get_box_at(t.position)
+    match (box_at_target, t.required_kind) {
+      (Some(b), Some(req_kind)) => b.kind == req_kind
+      (Some(_), None) => true
+      _ => false
+    }
+  })
+  { ..model, snapshot: { ..model.snapshot, isSolved: solved } }
+}
+
+///|
+pub fn update_model(model : GameModel, dir : Direction) -> GameModel {
+  let next_pos = model.snapshot.player.get_next_pos(dir)
+  guard !model.is_out_of_bounds(next_pos) else { model }
+  guard model.get_box_at(next_pos) is Some(first_box) else {
+    {
+      snapshot: {
+        ..model.snapshot,
+        player: next_pos,
+        inputHistory: cons(dir, model.snapshot.inputHistory),
+        moveCount: model.snapshot.moveCount + 1,
+      },
+      history: cons(model.snapshot, model.history),
+      backups: model.backups,
+    }
+  }
+  if first_box.kind is Wall {
+    model
+  } else {
+    let chain = [first_box]
+    let blocked : Blocked = loop first_box.position.get_next_pos(dir) {
+      pos if model.is_out_of_bounds(pos) => break Bound
+      pos =>
+        match model.get_box_at(pos) {
+          Some({ kind: Wall, .. }) => break MeetWall
+          Some(b) => {
+            chain.push(b)
+            continue pos.get_next_pos(dir)
+          }
+          None => break Empty
+        }
+    }
+    match blocked {
+      Empty => model.push_chain(dir, chain)
+      _ => model.squish(dir, chain)
+    }
+  }
+}
+
+///|
+fn GameModel::squish(
+  model : GameModel,
+  dir : Direction,
+  chain : Array[Box],
+) -> GameModel {
+  guard chain.length() >= 2 else { model }
+  let pusher_box = chain[0]
+  let pushee_box = chain[1]
+  let new_kind = compose_kinds(pusher_box.kind, pushee_box.kind)
+  match new_kind {
+    None => model
+    Some(k) => {
+      let box = {
+        id: "\{pusher_box.id}-\{pushee_box.id}",
+        kind: k,
+        position: pushee_box.position,
+      }
+      let remaining_boxes = model.snapshot.boxes.filter(b => b.id !=
+        pusher_box.id &&
+        b.id != pushee_box.id)
+      remaining_boxes.push(box)
+      {
+        snapshot: {
+          ..model.snapshot,
+          player: pusher_box.position,
+          boxes: remaining_boxes,
+          inputHistory: cons(dir, model.snapshot.inputHistory),
+          moveCount: model.snapshot.moveCount + 1,
+        },
+        history: cons(model.snapshot, model.history),
+        backups: model.backups,
+      }
+    }
+  }
+}
+
+///|
+fn GameModel::push_chain(
+  model : GameModel,
+  dir : Direction,
+  chain : Array[Box],
+) -> GameModel {
+  let new_boxes = model.snapshot.boxes.map(b => {
+    guard chain.iter().any(c => c.id == b.id) else { b }
+    { ..b, position: b.position.get_next_pos(dir) }
+  })
+  {
+    snapshot: {
+      ..model.snapshot,
+      player: model.snapshot.player.get_next_pos(dir),
+      boxes: new_boxes,
+      inputHistory: cons(dir, model.snapshot.inputHistory),
+      moveCount: model.snapshot.moveCount + 1,
+    },
+    history: cons(model.snapshot, model.history),
+    backups: model.backups,
+  }.check_win_condition()
+}
+
+///|
+enum Blocked {
+  Box(Box)
+  Bound
+  MeetWall
+  Empty
+}
