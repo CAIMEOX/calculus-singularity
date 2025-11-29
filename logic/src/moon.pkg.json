@@ -21,7 +21,26 @@
                 "restore_backup:restoreBackup",
                 "reset_level:resetLevel",
                 "update_model:updateModel",
-                "dispatch"
+                "jump_to_history:jumpToHistory",
+                "dispatch",
+                "index_history:indexHistory",
+                "get_levels:getLevels",
+                // editor logic (level)
+                "update_cell:updateCell",
+                "resize_level:resizeLevel",
+                "insert_grid:insertGrid",
+                "delete_grid:deleteGrid",
+                "load_level:loadLevel",
+                "save_level:saveLevel",
+                // kind related
+                "kind_to_string:kindToString",
+                "kind_to_tag:kindToTag",
+                "kind_left:kindLeft",
+                "kind_right:kindRight",
+                "kind_inner:kindInner",
+                "kind_name:kindName",
+                "list_to_array:listToArray",
+                "rev_backup:revBackup"
             ]
         }
     }

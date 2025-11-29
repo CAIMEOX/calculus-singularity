@@ -1,15 +1,24 @@
-import React, { useEffect, useState, useCallback } from "react";
-import { GameModel, Box, Direction, Level, ReplayData } from "./types";
+import { useEffect, useState, useCallback } from "react";
 import {
+  GameModel,
+  Box,
+  Direction,
+  Level,
+  ReplayData,
+  revBackup,
+  kindToTag,
+  indexHistory,
+  getLevels,
   updateModel,
   resetLevel,
   undo,
   createBackup,
   restoreBackup,
-  createEmptyLevel,
+  newLevel as createEmptyLevel,
   jumpToHistory,
-} from "./logic";
-import { LEVELS } from "./levels";
+} from "./types";
+
+const LEVELS: Level[] = getLevels();
 import { GameCanvas } from "./components/GameCanvas";
 import { InfoPanel } from "./components/InfoPanel";
 import { LevelEditor } from "./components/LevelEditor";
@@ -49,34 +58,35 @@ function App() {
   useEffect(() => {
     setHistoryIndex(null);
     setIsPlaying(false);
-  }, [gameModel.levelId]);
+  }, [gameModel.snapshot.levelId]);
 
   // Track Solved Status
   useEffect(() => {
-    if (gameModel.isSolved) {
+    if (gameModel.snapshot.isSolved) {
       setSolvedLevels((prev) => {
         const newSet = new Set(prev);
-        newSet.add(gameModel.levelId);
+        newSet.add(gameModel.snapshot.levelId);
         return newSet;
       });
     }
-  }, [gameModel.isSolved, gameModel.levelId]);
+  }, [gameModel.snapshot.isSolved, gameModel.snapshot.levelId]);
 
   // Derived state for display
   const getDisplayModel = (): GameModel => {
-    if (historyIndex === null || historyIndex >= gameModel.moveCount) {
+    if (historyIndex === null || historyIndex >= gameModel.snapshot.moveCount) {
       return gameModel;
     }
 
     // Construct read-only model from history snapshot for rendering
-    const snapshot = gameModel.history[historyIndex];
-    return {
-      ...snapshot,
-      history: [], // Not needed for rendering
-      backups: [],
-      inputHistory: [],
-      isSolved: snapshot.isSolved, // Keep solved state if it was solved then
-    } as GameModel;
+    return indexHistory(gameModel, historyIndex);
+    // const snapshot = gameModel.history[historyIndex];
+    // return {
+    //   ...snapshot,
+    //   history: [], // Not needed for rendering
+    //   backups: [],
+    //   inputHistory: [],
+    //   isSolved: snapshot.isSolved, // Keep solved state if it was solved then
+    // } as GameModel;
   };
 
   const displayModel = getDisplayModel();
@@ -87,7 +97,7 @@ function App() {
     if (isPlaying) {
       interval = window.setInterval(() => {
         setHistoryIndex((current) => {
-          const max = gameModel.moveCount;
+          const max = gameModel.snapshot.moveCount;
           const val = current === null ? max : current;
           if (val >= max) {
             setIsPlaying(false);
@@ -98,7 +108,7 @@ function App() {
       }, 300); // 300ms per step
     }
     return () => clearInterval(interval);
-  }, [isPlaying, gameModel.moveCount]);
+  }, [isPlaying, gameModel.snapshot.moveCount]);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
@@ -135,42 +145,40 @@ function App() {
       }
 
       // Use current LIVE model for logic checks
-      if (gameModel.isSolved && !isMoveKey) return;
+      if (gameModel.snapshot.isSolved && !isMoveKey) return;
 
       let direction: Direction | null = null;
       switch (e.key) {
         case "ArrowUp":
         case "w":
         case "W":
-          direction = "UP";
+          direction = Direction.Up;
           break;
         case "ArrowDown":
         case "s":
         case "S":
-          direction = "DOWN";
+          direction = Direction.Down;
           break;
         case "ArrowLeft":
         case "a":
         case "A":
-          direction = "LEFT";
+          direction = Direction.Left;
           break;
         case "ArrowRight":
         case "d":
         case "D":
-          direction = "RIGHT";
+          direction = Direction.Right;
           break;
         case "z":
         case "Z":
-          if (e.ctrlKey || e.metaKey) {
-            setGameModel((prev) => undo(prev));
-            setHistoryIndex(null);
-            return;
-          }
-          break;
+          setGameModel((prev) => undo(prev));
+          return;
         case "r":
         case "R":
           if (!e.ctrlKey && !e.metaKey) {
-            const currentLevel = LEVELS.find((l) => l.id === gameModel.levelId);
+            const currentLevel = LEVELS.find(
+              (l) => l.id === gameModel.snapshot.levelId
+            );
             if (!currentLevel) {
               setGameModel(resetLevel(editorLevel));
             } else {
@@ -189,7 +197,7 @@ function App() {
           return;
       }
 
-      if (direction && !gameModel.isSolved) {
+      if (direction !== null && !gameModel.snapshot.isSolved) {
         e.preventDefault();
         setGameModel((prev) => updateModel(prev, direction!));
       }
@@ -212,7 +220,7 @@ function App() {
   };
 
   const handleCreateBackup = () => {
-    setGameModel((prev) => createBackup(prev));
+    setGameModel((prev) => createBackup(prev, Date.now()));
   };
 
   const handleRestoreBackup = (timestamp: number) => {
@@ -253,16 +261,20 @@ function App() {
 
   const switchToEditor = () => {
     const baseLevel =
-      LEVELS.find((l) => l.id === gameModel.levelId) || editorLevel;
+      LEVELS.find((l) => l.id === gameModel.snapshot.levelId) || editorLevel;
     const currentLevel: Level = {
-      id: gameModel.levelId > 1000 ? gameModel.levelId : Date.now(),
-      name: baseLevel.name + (gameModel.levelId <= 1000 ? " (Remix)" : ""),
+      id:
+        gameModel.snapshot.levelId > 1000
+          ? gameModel.snapshot.levelId
+          : Date.now(),
+      name:
+        baseLevel.name + (gameModel.snapshot.levelId <= 1000 ? " (Remix)" : ""),
       description: baseLevel.description,
-      width: gameModel.width,
-      height: gameModel.height,
-      playerStart: gameModel.player,
-      boxes: gameModel.boxes.map((b) => ({ ...b })),
-      targets: gameModel.targets.map((t) => ({ ...t })),
+      width: gameModel.snapshot.width,
+      height: gameModel.snapshot.height,
+      playerStart: gameModel.snapshot.player,
+      boxes: gameModel.snapshot.boxes.map((b) => ({ ...b })),
+      targets: gameModel.snapshot.targets.map((t) => ({ ...t })),
     };
 
     setEditorLevel(currentLevel);
@@ -300,7 +312,7 @@ function App() {
       <div className="relative max-w-6xl w-full h-[850px] bg-white dark:bg-stone-900 rounded-2xl shadow-2xl overflow-hidden flex flex-col md:flex-row border border-stone-200 dark:border-stone-800">
         {/* Left: Game Area */}
         <div className="flex-1 relative flex flex-col items-center justify-center p-6 bg-stone-100 dark:bg-stone-950/50">
-          {displayModel.isSolved && (
+          {displayModel.snapshot.isSolved && (
             <div className="absolute top-10 left-1/2 -translate-x-1/2 z-30 bg-emerald-600 text-white px-8 py-3 rounded-full shadow-xl animate-bounce font-serif text-lg flex items-center gap-2">
               <span>Q.E.D.</span>
             </div>
@@ -317,11 +329,15 @@ function App() {
 
             <ReplayControls
               currentStep={
-                historyIndex === null ? gameModel.moveCount : historyIndex
+                historyIndex === null
+                  ? gameModel.snapshot.moveCount
+                  : historyIndex
               }
-              totalSteps={gameModel.moveCount}
+              totalSteps={gameModel.snapshot.moveCount}
               onStepChange={(step) => {
-                setHistoryIndex(step === gameModel.moveCount ? null : step);
+                setHistoryIndex(
+                  step === gameModel.snapshot.moveCount ? null : step
+                );
                 setIsPlaying(false); // Stop auto-play on manual seek
               }}
               onRestore={handleHistoryRestore}
@@ -332,16 +348,16 @@ function App() {
 
           <div className="mt-6 text-stone-500 dark:text-stone-400 text-sm text-center font-serif italic max-w-md">
             <p className="text-lg text-stone-800 dark:text-stone-200 mb-2">
-              {gameModel.levelId > 1000
-                ? gameModel.levelId
-                : LEVELS.find((l) => l.id === gameModel.levelId)?.name ||
-                  editorLevel.name}
+              {gameModel.snapshot.levelId > 1000
+                ? gameModel.snapshot.levelId
+                : LEVELS.find((l) => l.id === gameModel.snapshot.levelId)
+                    ?.name || editorLevel.name}
             </p>
             <p>
-              {gameModel.levelId > 1000
+              {gameModel.snapshot.levelId > 1000
                 ? "Custom Level"
-                : LEVELS.find((l) => l.id === gameModel.levelId)?.description ||
-                  editorLevel.description}
+                : LEVELS.find((l) => l.id === gameModel.snapshot.levelId)
+                    ?.description || editorLevel.description}
             </p>
           </div>
         </div>
@@ -354,7 +370,7 @@ function App() {
             onHoverBox={setHoveredBox}
             onReset={() => {
               const currentLevel = LEVELS.find(
-                (l) => l.id === gameModel.levelId
+                (l) => l.id === gameModel.snapshot.levelId
               );
               if (currentLevel) setGameModel(resetLevel(currentLevel));
               else setGameModel(resetLevel(editorLevel));
@@ -419,14 +435,14 @@ function App() {
                   </div>
                 )}
 
-                {[...gameModel.backups].reverse().map((backup) => (
+                {revBackup(gameModel).map((backup) => (
                   <div
                     key={backup.timestamp}
                     className="relative group bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg p-4 shadow-sm hover:shadow-md transition-all flex gap-4 overflow-hidden"
                   >
                     <div className="w-20 h-20 bg-stone-100 dark:bg-stone-900 rounded border border-stone-200 dark:border-stone-700 flex-shrink-0 relative overflow-hidden">
                       {backup.model.boxes
-                        .filter((b) => b.kind.type !== "Wall")
+                        .filter((b) => kindToTag(b.kind) !== "Wall")
                         .map((b, i) => (
                           <div
                             key={i}
@@ -462,7 +478,7 @@ function App() {
                         Moves: {backup.model.moveCount} • Terms:{" "}
                         {
                           backup.model.boxes.filter(
-                            (b) => b.kind.type !== "Wall"
+                            (b) => kindToTag(b.kind) !== "Wall"
                           ).length
                         }
                       </div>

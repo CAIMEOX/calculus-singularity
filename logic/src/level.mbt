@@ -155,7 +155,7 @@ pub fn Level::update_cell(
     }
     WallTool => {
       // if the grid is already a wall, remove it, otherwise replace it with a wall
-      let boxes = level.boxes.filter(b => b.position != pos && b.kind != Wall)
+      let boxes = level.boxes.filter(b => b.position != pos)
       if boxes.length() == level.boxes.length() {
         boxes.push({ id: "box_\{pos.x}_\{pos.y}", kind: Wall, position: pos })
       }
@@ -171,7 +171,7 @@ pub fn Level::update_cell(
       targets.push({
         id: "target_\{pos.x}_\{pos.y}",
         position: pos,
-        required_kind: Some(selected_kind),
+        requiredKind: Some(selected_kind),
       })
       { ..level, targets, }
     }
@@ -211,4 +211,17 @@ pub fn mk_neg(inner : Kind) -> Kind {
 ///|
 pub fn mk_wall() -> Kind {
   Wall
+}
+
+///|
+pub fn save_level(level : Level) -> String {
+  let json = level.to_json()
+  json.stringify()
+}
+
+///|
+pub fn load_level(data : String) -> Level? {
+  Some(@json.from_json(@json.parse(data))) catch {
+    _ => None
+  }
 }

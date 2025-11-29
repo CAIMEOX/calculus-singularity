@@ -24,7 +24,7 @@ struct Level {
   playerStart : Position
   boxes : Array[Box]
   targets : Array[Target]
-} derive(ToJson, FromJson)
+} derive(ToJson, @json.FromJson)
 
 ///|
 struct Snapshot {
@@ -43,8 +43,8 @@ struct Snapshot {
 struct Target {
   id : String
   position : Position
-  required_kind : Kind?
-} derive(Eq, ToJson, FromJson)
+  requiredKind : Kind?
+} derive(Eq, ToJson, @json.FromJson)
 
 ///|
 fn Snapshot::copy(self : Snapshot) -> Snapshot {
@@ -82,9 +82,10 @@ pub fn compose_kinds(pusher : Kind, pushee : Kind) -> Kind? {
     (Pi1, And(l, _)) | (And(l, _), Pi1) => Some(l)
     (Pi2, And(_, r)) | (And(_, r), Pi2) => Some(r)
     (Implication(l, r), k) if l == k => Some(r)
-    (k, Implication(l, r)) if r == k => Some(l)
+    (k, Implication(l, r)) if l == k => Some(r)
     (Implication(x, y), Implication(a, b)) if y == a => Some(Implication(x, b))
     (Wall, _) | (_, Wall) => None
+    (Neg(Atom("?")), k) | (k, Neg(Atom("?"))) => Some(Neg(k))
     (x, y) => Some(And(x, y))
   }
 }
@@ -138,10 +139,10 @@ pub fn jump_to_history(model : GameModel, id : Int) -> GameModel {
 }
 
 ///|
-pub fn GameModel::check_win_condition(model : GameModel) -> GameModel {
+fn GameModel::check_win_condition(model : GameModel) -> GameModel {
   let solved = model.snapshot.targets.all(t => {
     let box_at_target = model.get_box_at(t.position)
-    match (box_at_target, t.required_kind) {
+    match (box_at_target, t.requiredKind) {
       (Some(b), Some(req_kind)) => b.kind == req_kind
       (Some(_), None) => true
       _ => false
@@ -182,10 +183,10 @@ pub fn update_model(model : GameModel, dir : Direction) -> GameModel {
           None => break Empty
         }
     }
-    match blocked {
+    (match blocked {
       Empty => model.push_chain(dir, chain)
       _ => model.squish(dir, chain)
-    }
+    }).check_win_condition()
   }
 }
 
@@ -246,11 +247,11 @@ fn GameModel::push_chain(
     },
     history: cons(model.snapshot, model.history),
     backups: model.backups,
-  }.check_win_condition()
+  }
 }
 
 ///|
-enum Blocked {
+priv enum Blocked {
   Box(Box)
   Bound
   MeetWall

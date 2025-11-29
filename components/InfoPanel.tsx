@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { GameModel, Box, kindToString, ReplayData } from "../types";
+import { GameModel, Box, kindToString, ReplayData, listToArray, kindToTag } from "../types";
 import { KindRenderer } from "./KindRenderer";
 import {
   RefreshCw,
@@ -44,13 +44,13 @@ export const InfoPanel: React.FC<Props> = ({
   const [showSettings, setShowSettings] = useState(false);
 
   // Filter out walls from context view
-  const terms = model.boxes.filter((b) => b.kind.type !== "Wall");
+  const terms = model.snapshot.boxes.filter((b) => kindToTag(b.kind) !== "Wall");
 
   const handleExportReplay = () => {
     const data: ReplayData = {
-      levelId: model.levelId,
+      levelId: model.snapshot.levelId,
       timestamp: Date.now(),
-      moves: model.inputHistory,
+      moves: listToArray(model.snapshot.inputHistory),
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], {
       type: "application/json",
@@ -58,7 +58,7 @@ export const InfoPanel: React.FC<Props> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `replay_level_${model.levelId}.json`;
+    a.download = `replay_level_${model.snapshot.levelId}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -170,20 +170,20 @@ export const InfoPanel: React.FC<Props> = ({
             </div>
             <div className="flex items-baseline gap-2">
               <span className="font-serif text-xl font-medium text-stone-800 dark:text-stone-200">
-                {model.levelId > 1000 ? "CUSTOM" : model.levelId}
+                {model.snapshot.levelId > 1000 ? "CUSTOM" : model.snapshot.levelId}
               </span>
               <span className="text-stone-300 dark:text-stone-700">/</span>
               <span className="font-serif italic text-stone-600 dark:text-stone-400 truncate max-w-[150px]">
-                {model.levelId > 1000
+                {model.snapshot.levelId > 1000
                   ? "Custom Level"
-                  : allLevels.find((l) => l.id === model.levelId)?.name}
+                  : allLevels.find((l) => l.id === model.snapshot.levelId)?.name}
               </span>
             </div>
           </div>
 
           <div className="text-right">
             <div className="text-2xl font-mono font-bold text-stone-800 dark:text-stone-200 leading-none">
-              {model.moveCount}
+              {model.snapshot.moveCount}
             </div>
             <div className="text-[10px] text-stone-400 dark:text-stone-500 uppercase tracking-wider mt-1">
               Moves
@@ -262,13 +262,13 @@ export const InfoPanel: React.FC<Props> = ({
             </h3>
           </div>
           <div className="space-y-2">
-            {model.isSolved ? (
+            {model.snapshot.isSolved ? (
               <div className="p-3 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800 rounded-lg text-emerald-800 dark:text-emerald-400 text-sm font-medium flex items-center gap-2 shadow-sm font-serif">
                 <CheckCircle2 size={16} />
                 <span>Proof Complete</span>
               </div>
             ) : (
-              model.targets.map((target) => (
+              model.snapshot.targets.map((target) => (
                 <div
                   key={target.id}
                   className="flex items-start gap-3 p-2 pl-3 bg-stone-50/50 dark:bg-stone-800/50 rounded border border-transparent hover:border-stone-100 dark:hover:border-stone-700 transition-colors"

@@ -1,6 +1,6 @@
 
 import React, { useMemo } from 'react';
-import { GameModel, isSamePos, Box, Position } from '../types';
+import { GameModel, isSamePos, Box, Position, kindToTag } from '../types';
 import { KindRenderer } from './KindRenderer';
 import { User, Flag } from 'lucide-react';
 
@@ -14,31 +14,31 @@ interface Props {
 export const GameCanvas: React.FC<Props> = ({ model, hoveredBox, onHoverBox, onCellClick }) => {
   const gridStyle = {
     display: 'grid',
-    gridTemplateColumns: `repeat(${model.width}, minmax(0, 1fr))`,
-    gridTemplateRows: `repeat(${model.height}, minmax(0, 1fr))`,
-    aspectRatio: `${model.width} / ${model.height}`,
+    gridTemplateColumns: `repeat(${model.snapshot.width}, minmax(0, 1fr))`,
+    gridTemplateRows: `repeat(${model.snapshot.height}, minmax(0, 1fr))`,
+    aspectRatio: `${model.snapshot.width} / ${model.snapshot.height}`,
     width: '100%',
     maxWidth: '600px'
   };
 
   const cells = useMemo(() => {
     const list = [];
-    for (let y = 0; y < model.height; y++) {
-      for (let x = 0; x < model.width; x++) {
+    for (let y = 0; y < model.snapshot.height; y++) {
+      for (let x = 0; x < model.snapshot.width; x++) {
         list.push({ x, y });
       }
     }
     return list;
-  }, [model.width, model.height]);
+  }, [model.snapshot.width, model.snapshot.height]);
 
   return (
     <div className="relative p-4 bg-stone-200 dark:bg-stone-800 rounded-lg shadow-inner overflow-hidden transition-colors duration-300">
       <div style={gridStyle} className="gap-1 mx-auto">
         {cells.map((pos) => {
-          const target = model.targets.find(t => isSamePos(t.position, pos));
-          const box = model.boxes.find(b => isSamePos(b.position, pos));
-          const isPlayer = isSamePos(model.player, pos);
-          const isWall = box?.kind.type === 'Wall';
+          const target = model.snapshot.targets.find(t => isSamePos(t.position, pos));
+          const box = model.snapshot.boxes.find(b => isSamePos(b.position, pos));
+          const isPlayer = isSamePos(model.snapshot.player, pos);
+          const isWall = box && kindToTag(box?.kind) === 'Wall';
 
           const key = `${pos.x}-${pos.y}`;
           const isBoxHovered = box && hoveredBox && box.id === hoveredBox.id;
