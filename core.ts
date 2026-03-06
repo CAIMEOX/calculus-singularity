@@ -45,6 +45,21 @@ export interface SrcAPI {
   resetLevel(level: Level): Model;
 
   jumpToHistory(model: GameModel, index: Int): GameModel;
+  keyToDirection(key: String): Direction | undefined;
+  keyControlAction(
+    key: String,
+    ctrl: boolean,
+    meta: boolean,
+    is_solved: boolean,
+    show_backups: boolean
+  ): Int;
+  keyActionNone(): Int;
+  keyActionUndo(): Int;
+  keyActionReset(): Int;
+  keyActionOpenBackups(): Int;
+  keyActionCloseBackups(): Int;
+  keyActionOpenMenu(): Int;
+  applyReplay(level: Level, moves: Array<Direction>): GameModel;
 
   updateCell(
     level: Level,

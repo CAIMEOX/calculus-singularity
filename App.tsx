@@ -2,7 +2,6 @@ import { useEffect, useState, useCallback } from "react";
 import {
   GameModel,
   Box,
-  Direction,
   Level,
   ReplayData,
   revBackup,
@@ -16,6 +15,15 @@ import {
   restoreBackup,
   newLevel as createEmptyLevel,
   jumpToHistory,
+  keyToDirection,
+  keyControlAction,
+  keyActionNone,
+  keyActionUndo,
+  keyActionReset,
+  keyActionOpenBackups,
+  keyActionCloseBackups,
+  keyActionOpenMenu,
+  applyReplay,
   modelLevelId,
   modelMoveCount,
   modelIsSolved,
@@ -42,6 +50,15 @@ import { MainMenu } from "./components/MainMenu";
 import { X, Clock, Play, Edit } from "lucide-react";
 
 type ViewMode = "MENU" | "PLAY" | "EDIT";
+
+const KEY_ACTION = {
+  NONE: keyActionNone(),
+  UNDO: keyActionUndo(),
+  RESET: keyActionReset(),
+  OPEN_BACKUPS: keyActionOpenBackups(),
+  CLOSE_BACKUPS: keyActionCloseBackups(),
+  OPEN_MENU: keyActionOpenMenu(),
+} as const;
 
 function App() {
   const [viewMode, setViewMode] = useState<ViewMode>("MENU");
@@ -123,95 +140,64 @@ function App() {
     (e: KeyboardEvent) => {
       if (viewMode !== "PLAY") return;
 
+      const action = keyControlAction(
+        e.key,
+        e.ctrlKey,
+        e.metaKey,
+        liveIsSolved,
+        showBackups
+      );
+
       if (showBackups) {
-        if (e.key === "Escape" || e.key === "b" || e.key === "B") {
+        if (action === KEY_ACTION.CLOSE_BACKUPS) {
           setShowBackups(false);
         }
         return;
       }
 
-      // If reviewing history, any interaction stops playback and snaps to live (unless it's navigation)
-      // Actually, let's allow navigation keys if we want, but for movement keys:
-      const isMoveKey = [
-        "ArrowUp",
-        "w",
-        "W",
-        "ArrowDown",
-        "s",
-        "S",
-        "ArrowLeft",
-        "a",
-        "A",
-        "ArrowRight",
-        "d",
-        "D",
-      ].includes(e.key);
+      if (action === KEY_ACTION.UNDO) {
+        setGameModel((prev) => undo(prev));
+        return;
+      }
 
-      if (isMoveKey) {
-        // Snap to live before processing move, or just process move on live model
+      if (action === KEY_ACTION.RESET) {
+        const currentLevel = LEVELS.find((l) => l.id === liveLevelId);
+        if (!currentLevel) {
+          setGameModel(resetLevel(editorLevel));
+        } else {
+          setGameModel(resetLevel(currentLevel));
+        }
+        setHistoryIndex(null);
+        return;
+      }
+
+      if (action === KEY_ACTION.OPEN_BACKUPS) {
+        setShowBackups(true);
+        return;
+      }
+
+      if (action === KEY_ACTION.OPEN_MENU) {
+        setViewMode("MENU");
+        return;
+      }
+
+      if (action !== KEY_ACTION.NONE) {
+        return;
+      }
+
+      const direction = keyToDirection(e.key);
+      if (direction !== undefined) {
+        // If reviewing history, any move key snaps to live and stops autoplay.
         setHistoryIndex(null);
         setIsPlaying(false);
       }
 
-      // Use current LIVE model for logic checks
-      if (liveIsSolved && !isMoveKey) return;
-
-      let direction: Direction | null = null;
-      switch (e.key) {
-        case "ArrowUp":
-        case "w":
-        case "W":
-          direction = Direction.Up;
-          break;
-        case "ArrowDown":
-        case "s":
-        case "S":
-          direction = Direction.Down;
-          break;
-        case "ArrowLeft":
-        case "a":
-        case "A":
-          direction = Direction.Left;
-          break;
-        case "ArrowRight":
-        case "d":
-        case "D":
-          direction = Direction.Right;
-          break;
-        case "z":
-        case "Z":
-          setGameModel((prev) => undo(prev));
-          return;
-        case "r":
-        case "R":
-          if (!e.ctrlKey && !e.metaKey) {
-            const currentLevel = LEVELS.find(
-              (l) => l.id === liveLevelId
-            );
-            if (!currentLevel) {
-              setGameModel(resetLevel(editorLevel));
-            } else {
-              setGameModel(resetLevel(currentLevel));
-            }
-            setHistoryIndex(null);
-            return;
-          }
-          break;
-        case "b":
-        case "B":
-          setShowBackups(true);
-          return;
-        case "Escape":
-          setViewMode("MENU");
-          return;
-      }
-
-      if (direction !== null && !liveIsSolved) {
+      if (direction !== undefined && !liveIsSolved) {
         e.preventDefault();
-        setGameModel((prev) => updateModel(prev, direction!));
+        setGameModel((prev) => updateModel(prev, direction));
       }
     },
-    [gameModel, liveLevelId, liveIsSolved, showBackups, viewMode, editorLevel]
+    [liveLevelId, liveIsSolved, showBackups, viewMode, editorLevel]
   );
 
   useEffect(() => {
@@ -248,12 +234,7 @@ function App() {
       return;
     }
 
-    let model = resetLevel(targetLevel);
-    data.moves.forEach((move) => {
-      model = updateModel(model, move);
-    });
-
-    setGameModel(model);
+    setGameModel(applyReplay(targetLevel, data.moves));
 
     // Auto-start replay view
     setHistoryIndex(0);
