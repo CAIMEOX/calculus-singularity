@@ -1,5 +1,19 @@
 import React, { useState } from "react";
-import { GameModel, Box, kindToString, ReplayData, listToArray, kindToTag } from "../types";
+import {
+  GameModel,
+  Box,
+  kindToString,
+  ReplayData,
+  kindToTag,
+  modelBoxes,
+  modelLevelId,
+  modelInputHistory,
+  modelMoveCount,
+  modelIsSolved,
+  modelTargets,
+  modelHasUndo,
+  modelBackupCount,
+} from "../types";
 import { KindRenderer } from "./KindRenderer";
 import {
   RefreshCw,
@@ -42,15 +56,16 @@ export const InfoPanel: React.FC<Props> = ({
   toggleDarkMode,
 }) => {
   const [showSettings, setShowSettings] = useState(false);
+  const levelId = modelLevelId(model);
 
   // Filter out walls from context view
-  const terms = model.snapshot.boxes.filter((b) => kindToTag(b.kind) !== "Wall");
+  const terms = modelBoxes(model).filter((b) => kindToTag(b.kind) !== "Wall");
 
   const handleExportReplay = () => {
     const data: ReplayData = {
-      levelId: model.snapshot.levelId,
+      levelId,
       timestamp: Date.now(),
-      moves: listToArray(model.snapshot.inputHistory),
+      moves: modelInputHistory(model),
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], {
       type: "application/json",
@@ -58,7 +73,7 @@ export const InfoPanel: React.FC<Props> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `replay_level_${model.snapshot.levelId}.json`;
+    a.download = `replay_level_${levelId}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -170,20 +185,20 @@ export const InfoPanel: React.FC<Props> = ({
             </div>
             <div className="flex items-baseline gap-2">
               <span className="font-serif text-xl font-medium text-stone-800 dark:text-stone-200">
-                {model.snapshot.levelId > 1000 ? "CUSTOM" : model.snapshot.levelId}
+                {levelId > 1000 ? "CUSTOM" : levelId}
               </span>
               <span className="text-stone-300 dark:text-stone-700">/</span>
               <span className="font-serif italic text-stone-600 dark:text-stone-400 truncate max-w-[150px]">
-                {model.snapshot.levelId > 1000
+                {levelId > 1000
                   ? "Custom Level"
-                  : allLevels.find((l) => l.id === model.snapshot.levelId)?.name}
+                  : allLevels.find((l) => l.id === levelId)?.name}
               </span>
             </div>
           </div>
 
           <div className="text-right">
             <div className="text-2xl font-mono font-bold text-stone-800 dark:text-stone-200 leading-none">
-              {model.snapshot.moveCount}
+              {modelMoveCount(model)}
             </div>
             <div className="text-[10px] text-stone-400 dark:text-stone-500 uppercase tracking-wider mt-1">
               Moves
@@ -262,13 +277,13 @@ export const InfoPanel: React.FC<Props> = ({
             </h3>
           </div>
           <div className="space-y-2">
-            {model.snapshot.isSolved ? (
+            {modelIsSolved(model) ? (
               <div className="p-3 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800 rounded-lg text-emerald-800 dark:text-emerald-400 text-sm font-medium flex items-center gap-2 shadow-sm font-serif">
                 <CheckCircle2 size={16} />
                 <span>Proof Complete</span>
               </div>
             ) : (
-              model.snapshot.targets.map((target) => (
+              modelTargets(model).map((target) => (
                 <div
                   key={target.id}
                   className="flex items-start gap-3 p-2 pl-3 bg-stone-50/50 dark:bg-stone-800/50 rounded border border-transparent hover:border-stone-100 dark:hover:border-stone-700 transition-colors"
@@ -316,7 +331,7 @@ export const InfoPanel: React.FC<Props> = ({
         <div className="grid grid-cols-3 gap-2">
           <button
             onClick={onUndo}
-            disabled={model.history.length === 0}
+            disabled={!modelHasUndo(model)}
             className="flex flex-col items-center justify-center p-2 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 rounded shadow-sm hover:bg-stone-100 dark:hover:bg-stone-700 disabled:opacity-50 transition-all text-xs font-medium"
             title="Undo (Ctrl+Z)"
           >
@@ -328,7 +343,7 @@ export const InfoPanel: React.FC<Props> = ({
             className="flex flex-col items-center justify-center p-2 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 rounded shadow-sm hover:bg-stone-100 dark:hover:bg-stone-700 transition-all text-xs font-medium relative"
             title="Backups (B)"
           >
-            {model.backups.length > 0 && (
+            {modelBackupCount(model) > 0 && (
               <span className="absolute top-1 right-1 w-2 h-2 bg-blue-500 rounded-full" />
             )}
             <History size={16} className="mb-1 text-stone-500" /> Backup

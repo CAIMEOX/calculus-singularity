@@ -358,16 +358,22 @@ fn initial_level() -> Unit {
     "id": 9,
     "name": "Introduction Negation",
     "description": "¬ box can be combined with other box.",
-    "width": 3,
+    "width": 4,
     "height": 4,
     "playerStart": { "x": 2, "y": 3 },
     "boxes": [
-      { "id": "box_1", "kind": ["Neg", ["Atom", "?"]], "position": { "x": 1, "y": 1 } },
+      {
+        "id": "box_1",
+        "kind": ["Neg", ["Atom", "?"]],
+        "position": { "x": 1, "y": 1 },
+      },
       { "id": "box_2", "kind": ["Atom", "A"], "position": { "x": 0, "y": 2 } },
       { "id": "box_3", "kind": ["Atom", "B"], "position": { "x": 2, "y": 2 } },
       { "id": "box_10", "kind": "Wall", "position": { "x": 1, "y": 0 } },
       { "id": "box_11", "kind": "Wall", "position": { "x": 0, "y": 0 } },
       { "id": "box_12", "kind": ["Atom", "A"], "position": { "x": 2, "y": 1 } },
+      { "id": "box_3_0", "kind": "Wall", "position": { "x": 3, "y": 0 } },
+      { "id": "box_3_1", "kind": "Wall", "position": { "x": 3, "y": 1 } },
     ],
     "targets": [
       {

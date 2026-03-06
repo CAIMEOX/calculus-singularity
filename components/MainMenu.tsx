@@ -50,8 +50,8 @@ export const MainMenu: React.FC<Props> = ({
               return (
                 <button
                   key={level.id}
-                  onClick={() => !isLocked && onSelectLevel(level.id)}
-                  disabled={isLocked}
+                  onClick={() => onSelectLevel(level.id)}
+                  disabled={false}
                   className={`group relative text-left p-6 rounded-xl border transition-all duration-300 overflow-hidden
                       ${
                         isLocked

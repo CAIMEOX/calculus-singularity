@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   Level,
   GameModel,
@@ -30,6 +30,7 @@ export const LevelEditor: React.FC<Props> = ({
   onExit,
 }) => {
   const [level, setLevel] = useState<Level>(initialLevel);
+  const [history, setHistory] = useState<Level[]>([]);
   const [tool, setTool] = useState<Tool>(Tool.Wall);
 
   // Box Builder State
@@ -67,19 +68,60 @@ export const LevelEditor: React.FC<Props> = ({
     setSelectedKind(kind);
   }, [builderType, atomName]);
 
+  useEffect(() => {
+    setLevel(initialLevel);
+    setHistory([]);
+  }, [initialLevel]);
+
+  const pushHistory = useCallback((prev: Level) => {
+    setHistory((hist) => [prev, ...hist].slice(0, 50));
+  }, []);
+
+  const applyChange = useCallback(
+    (updater: (prev: Level) => Level) => {
+      setLevel((prev) => {
+        const next = updater(prev);
+        if (next !== prev) {
+          pushHistory(prev);
+        }
+        return next;
+      });
+    },
+    [pushHistory]
+  );
+
+  const handleUndo = useCallback(() => {
+    setHistory((hist) => {
+      if (hist.length === 0) return hist;
+      const [latest, ...rest] = hist;
+      setLevel(latest);
+      return rest;
+    });
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        handleUndo();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleUndo]);
+
   const updateLevel = (updates: Partial<Level>) => {
-    setLevel((prev) => ({ ...prev, ...updates }));
+    applyChange((prev) => ({ ...prev, ...updates }));
   };
 
   // Logic Wrappers
   const handleResize = (dim: Dim, val: number) =>
-    setLevel((prev) => resizeLevel(prev, dim, val));
+    applyChange((prev) => resizeLevel(prev, dim, val));
   const handleInsert = (axis: Dim, offset: number) =>
-    setLevel((prev) => insertGrid(prev, axis, offset));
-  const handleDelete = (axis: Dim) =>
-    setLevel((prev) => deleteGrid(prev, axis));
+    applyChange((prev) => insertGrid(prev, axis, offset));
+  const handleDelete = (axis: Dim) => applyChange((prev) => deleteGrid(prev, axis));
   const handleCellClick = (pos: Position) =>
-    setLevel((prev) => updateCell(prev, pos, tool, selectedKind));
+    applyChange((prev) => updateCell(prev, pos, tool, selectedKind));
 
   // IO Handlers
   const handleExport = () => {
@@ -101,7 +143,7 @@ export const LevelEditor: React.FC<Props> = ({
       try {
         const loaded = loadLevel(evt.target?.result as string);
         console.log("rest", evt.target?.result);
-        if (loaded && loaded.width && loaded.height) setLevel(loaded);
+        if (loaded && loaded.width && loaded.height) applyChange(() => loaded);
         else alert("Invalid level format");
       } catch (err) {
         alert("Failed to parse JSON");
@@ -122,6 +164,8 @@ export const LevelEditor: React.FC<Props> = ({
         onPlay={() => onPlayLevel(level)}
         onExport={handleExport}
         onImport={handleImport}
+        onUndo={handleUndo}
+        canUndo={history.length > 0}
       />
 
       <div className="flex flex-1 overflow-hidden">

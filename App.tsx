@@ -16,6 +16,21 @@ import {
   restoreBackup,
   newLevel as createEmptyLevel,
   jumpToHistory,
+  modelLevelId,
+  modelMoveCount,
+  modelIsSolved,
+  modelWidth,
+  modelHeight,
+  modelPlayer,
+  modelBoxes,
+  modelTargets,
+  modelBackupCount,
+  backupTimestamp,
+  backupMoveCount,
+  backupWidth,
+  backupHeight,
+  backupPlayer,
+  backupBoxes,
 } from "./types";
 
 const LEVELS: Level[] = getLevels();
@@ -44,6 +59,9 @@ function App() {
   // Replay State
   const [historyIndex, setHistoryIndex] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
+  const liveLevelId = modelLevelId(gameModel);
+  const liveMoveCount = modelMoveCount(gameModel);
+  const liveIsSolved = modelIsSolved(gameModel);
 
   // Dark Mode Effect
   useEffect(() => {
@@ -58,35 +76,26 @@ function App() {
   useEffect(() => {
     setHistoryIndex(null);
     setIsPlaying(false);
-  }, [gameModel.snapshot.levelId]);
+  }, [liveLevelId]);
 
   // Track Solved Status
   useEffect(() => {
-    if (gameModel.snapshot.isSolved) {
+    if (liveIsSolved) {
       setSolvedLevels((prev) => {
         const newSet = new Set(prev);
-        newSet.add(gameModel.snapshot.levelId);
+        newSet.add(liveLevelId);
         return newSet;
       });
     }
-  }, [gameModel.snapshot.isSolved, gameModel.snapshot.levelId]);
+  }, [liveIsSolved, liveLevelId]);
 
   // Derived state for display
   const getDisplayModel = (): GameModel => {
-    if (historyIndex === null || historyIndex >= gameModel.snapshot.moveCount) {
+    if (historyIndex === null || historyIndex >= liveMoveCount) {
       return gameModel;
     }
 
-    // Construct read-only model from history snapshot for rendering
     return indexHistory(gameModel, historyIndex);
-    // const snapshot = gameModel.history[historyIndex];
-    // return {
-    //   ...snapshot,
-    //   history: [], // Not needed for rendering
-    //   backups: [],
-    //   inputHistory: [],
-    //   isSolved: snapshot.isSolved, // Keep solved state if it was solved then
-    // } as GameModel;
   };
 
   const displayModel = getDisplayModel();
@@ -97,7 +106,7 @@ function App() {
     if (isPlaying) {
       interval = window.setInterval(() => {
         setHistoryIndex((current) => {
-          const max = gameModel.snapshot.moveCount;
+          const max = liveMoveCount;
           const val = current === null ? max : current;
           if (val >= max) {
             setIsPlaying(false);
@@ -108,7 +117,7 @@ function App() {
       }, 300); // 300ms per step
     }
     return () => clearInterval(interval);
-  }, [isPlaying, gameModel.snapshot.moveCount]);
+  }, [isPlaying, liveMoveCount]);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
@@ -145,7 +154,7 @@ function App() {
       }
 
       // Use current LIVE model for logic checks
-      if (gameModel.snapshot.isSolved && !isMoveKey) return;
+      if (liveIsSolved && !isMoveKey) return;
 
       let direction: Direction | null = null;
       switch (e.key) {
@@ -177,7 +186,7 @@ function App() {
         case "R":
           if (!e.ctrlKey && !e.metaKey) {
             const currentLevel = LEVELS.find(
-              (l) => l.id === gameModel.snapshot.levelId
+              (l) => l.id === liveLevelId
             );
             if (!currentLevel) {
               setGameModel(resetLevel(editorLevel));
@@ -197,12 +206,12 @@ function App() {
           return;
       }
 
-      if (direction !== null && !gameModel.snapshot.isSolved) {
+      if (direction !== null && !liveIsSolved) {
         e.preventDefault();
         setGameModel((prev) => updateModel(prev, direction!));
       }
     },
-    [gameModel, showBackups, viewMode, editorLevel]
+    [gameModel, liveLevelId, liveIsSolved, showBackups, viewMode, editorLevel]
   );
 
   useEffect(() => {
@@ -260,21 +269,22 @@ function App() {
   };
 
   const switchToEditor = () => {
-    const baseLevel =
-      LEVELS.find((l) => l.id === gameModel.snapshot.levelId) || editorLevel;
+    const baseLevel = LEVELS.find((l) => l.id === liveLevelId) || editorLevel;
+    const currentPlayer = modelPlayer(gameModel);
+    const currentBoxes = modelBoxes(gameModel);
+    const currentTargets = modelTargets(gameModel);
     const currentLevel: Level = {
-      id:
-        gameModel.snapshot.levelId > 1000
-          ? gameModel.snapshot.levelId
-          : Date.now(),
-      name:
-        baseLevel.name + (gameModel.snapshot.levelId <= 1000 ? " (Remix)" : ""),
+      id: liveLevelId > 1000 ? liveLevelId : Date.now(),
+      name: baseLevel.name + (liveLevelId <= 1000 ? " (Remix)" : ""),
       description: baseLevel.description,
-      width: gameModel.snapshot.width,
-      height: gameModel.snapshot.height,
-      playerStart: gameModel.snapshot.player,
-      boxes: gameModel.snapshot.boxes.map((b) => ({ ...b })),
-      targets: gameModel.snapshot.targets.map((t) => ({ ...t })),
+      width: modelWidth(gameModel),
+      height: modelHeight(gameModel),
+      playerStart: { ...currentPlayer },
+      boxes: currentBoxes.map((b) => ({ ...b, position: { ...b.position } })),
+      targets: currentTargets.map((t) => ({
+        ...t,
+        position: { ...t.position },
+      })),
     };
 
     setEditorLevel(currentLevel);
@@ -312,7 +322,7 @@ function App() {
       <div className="relative max-w-6xl w-full h-[850px] bg-white dark:bg-stone-900 rounded-2xl shadow-2xl overflow-hidden flex flex-col md:flex-row border border-stone-200 dark:border-stone-800">
         {/* Left: Game Area */}
         <div className="flex-1 relative flex flex-col items-center justify-center p-6 bg-stone-100 dark:bg-stone-950/50">
-          {displayModel.snapshot.isSolved && (
+          {modelIsSolved(displayModel) && (
             <div className="absolute top-10 left-1/2 -translate-x-1/2 z-30 bg-emerald-600 text-white px-8 py-3 rounded-full shadow-xl animate-bounce font-serif text-lg flex items-center gap-2">
               <span>Q.E.D.</span>
             </div>
@@ -328,16 +338,10 @@ function App() {
             </div>
 
             <ReplayControls
-              currentStep={
-                historyIndex === null
-                  ? gameModel.snapshot.moveCount
-                  : historyIndex
-              }
-              totalSteps={gameModel.snapshot.moveCount}
+              currentStep={historyIndex === null ? liveMoveCount : historyIndex}
+              totalSteps={liveMoveCount}
               onStepChange={(step) => {
-                setHistoryIndex(
-                  step === gameModel.snapshot.moveCount ? null : step
-                );
+                setHistoryIndex(step === liveMoveCount ? null : step);
                 setIsPlaying(false); // Stop auto-play on manual seek
               }}
               onRestore={handleHistoryRestore}
@@ -348,16 +352,16 @@ function App() {
 
           <div className="mt-6 text-stone-500 dark:text-stone-400 text-sm text-center font-serif italic max-w-md">
             <p className="text-lg text-stone-800 dark:text-stone-200 mb-2">
-              {gameModel.snapshot.levelId > 1000
-                ? gameModel.snapshot.levelId
-                : LEVELS.find((l) => l.id === gameModel.snapshot.levelId)
-                    ?.name || editorLevel.name}
+              {liveLevelId > 1000
+                ? liveLevelId
+                : LEVELS.find((l) => l.id === liveLevelId)?.name ||
+                  editorLevel.name}
             </p>
             <p>
-              {gameModel.snapshot.levelId > 1000
+              {liveLevelId > 1000
                 ? "Custom Level"
-                : LEVELS.find((l) => l.id === gameModel.snapshot.levelId)
-                    ?.description || editorLevel.description}
+                : LEVELS.find((l) => l.id === liveLevelId)?.description ||
+                  editorLevel.description}
             </p>
           </div>
         </div>
@@ -369,9 +373,7 @@ function App() {
             hoveredBox={hoveredBox}
             onHoverBox={setHoveredBox}
             onReset={() => {
-              const currentLevel = LEVELS.find(
-                (l) => l.id === gameModel.snapshot.levelId
-              );
+              const currentLevel = LEVELS.find((l) => l.id === liveLevelId);
               if (currentLevel) setGameModel(resetLevel(currentLevel));
               else setGameModel(resetLevel(editorLevel));
               setHistoryIndex(null);
@@ -429,70 +431,64 @@ function App() {
                   </span>
                 </div>
 
-                {gameModel.backups.length === 0 && (
+                {modelBackupCount(gameModel) === 0 && (
                   <div className="text-center py-10 text-stone-400 italic font-serif">
                     No snapshots available.
                   </div>
                 )}
 
-                {revBackup(gameModel).map((backup) => (
-                  <div
-                    key={backup.timestamp}
-                    className="relative group bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg p-4 shadow-sm hover:shadow-md transition-all flex gap-4 overflow-hidden"
-                  >
-                    <div className="w-20 h-20 bg-stone-100 dark:bg-stone-900 rounded border border-stone-200 dark:border-stone-700 flex-shrink-0 relative overflow-hidden">
-                      {backup.model.boxes
-                        .filter((b) => kindToTag(b.kind) !== "Wall")
-                        .map((b, i) => (
+                {revBackup(gameModel).map((backup) => {
+                  const timestamp = backupTimestamp(backup);
+                  const width = backupWidth(backup);
+                  const height = backupHeight(backup);
+                  const player = backupPlayer(backup);
+                  const terms = backupBoxes(backup).filter(
+                    (b) => kindToTag(b.kind) !== "Wall"
+                  );
+                  return (
+                    <div
+                      key={timestamp}
+                      className="relative group bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg p-4 shadow-sm hover:shadow-md transition-all flex gap-4 overflow-hidden"
+                    >
+                      <div className="w-20 h-20 bg-stone-100 dark:bg-stone-900 rounded border border-stone-200 dark:border-stone-700 flex-shrink-0 relative overflow-hidden">
+                        {terms.map((b, i) => (
                           <div
                             key={i}
                             className="absolute w-2 h-2 rounded-full bg-stone-800 dark:bg-stone-400 opacity-50"
                             style={{
-                              left: `${
-                                (b.position.x / backup.model.width) * 100
-                              }%`,
-                              top: `${
-                                (b.position.y / backup.model.height) * 100
-                              }%`,
+                              left: `${(b.position.x / width) * 100}%`,
+                              top: `${(b.position.y / height) * 100}%`,
                             }}
                           />
                         ))}
-                      <div
-                        className="absolute w-2 h-2 bg-blue-500 rounded-full"
-                        style={{
-                          left: `${
-                            (backup.model.player.x / backup.model.width) * 100
-                          }%`,
-                          top: `${
-                            (backup.model.player.y / backup.model.height) * 100
-                          }%`,
-                        }}
-                      />
-                    </div>
-
-                    <div className="flex-1 flex flex-col justify-center">
-                      <div className="text-sm font-bold text-stone-700 dark:text-stone-200">
-                        {new Date(backup.timestamp).toLocaleTimeString()}
+                        <div
+                          className="absolute w-2 h-2 bg-blue-500 rounded-full"
+                          style={{
+                            left: `${(player.x / width) * 100}%`,
+                            top: `${(player.y / height) * 100}%`,
+                          }}
+                        />
                       </div>
-                      <div className="text-xs text-stone-500 dark:text-stone-400 mt-1">
-                        Moves: {backup.model.moveCount} • Terms:{" "}
-                        {
-                          backup.model.boxes.filter(
-                            (b) => kindToTag(b.kind) !== "Wall"
-                          ).length
-                        }
-                      </div>
-                    </div>
 
-                    <button
-                      onClick={() => handleRestoreBackup(backup.timestamp)}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 p-2 bg-blue-600 text-white rounded-full shadow opacity-0 group-hover:opacity-100 transition-all hover:bg-blue-700"
-                      title="Restore"
-                    >
-                      <Play size={16} fill="currentColor" />
-                    </button>
-                  </div>
-                ))}
+                      <div className="flex-1 flex flex-col justify-center">
+                        <div className="text-sm font-bold text-stone-700 dark:text-stone-200">
+                          {new Date(timestamp).toLocaleTimeString()}
+                        </div>
+                        <div className="text-xs text-stone-500 dark:text-stone-400 mt-1">
+                          Moves: {backupMoveCount(backup)} • Terms: {terms.length}
+                        </div>
+                      </div>
+
+                      <button
+                        onClick={() => handleRestoreBackup(timestamp)}
+                        className="absolute right-4 top-1/2 -translate-y-1/2 p-2 bg-blue-600 text-white rounded-full shadow opacity-0 group-hover:opacity-100 transition-all hover:bg-blue-700"
+                        title="Restore"
+                      >
+                        <Play size={16} fill="currentColor" />
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>

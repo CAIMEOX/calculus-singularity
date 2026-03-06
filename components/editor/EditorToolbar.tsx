@@ -10,6 +10,7 @@ import {
   Download,
   Upload,
   Play,
+  RotateCcw,
 } from "lucide-react";
 
 interface Props {
@@ -20,6 +21,8 @@ interface Props {
   onPlay: () => void;
   onExport: () => void;
   onImport: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onUndo: () => void;
+  canUndo: boolean;
 }
 
 const ToolButton = ({
@@ -57,6 +60,8 @@ export const EditorToolbar: React.FC<Props> = ({
   onPlay,
   onExport,
   onImport,
+  onUndo,
+  canUndo,
 }) => {
   return (
     <div className="h-16 bg-white dark:bg-stone-900 border-b border-stone-200 dark:border-stone-800 flex items-center justify-between px-6 shrink-0 shadow-sm z-20 transition-colors duration-300">
@@ -108,6 +113,21 @@ export const EditorToolbar: React.FC<Props> = ({
       </div>
 
       <div className="flex items-center gap-2">
+        <button
+          onClick={onUndo}
+          disabled={!canUndo}
+          className={`flex items-center gap-2 px-3 py-2 rounded-lg border transition-colors ${
+            canUndo
+              ? "bg-white dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-700"
+              : "bg-stone-100 dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-400 cursor-not-allowed"
+          }`}
+          title="Undo (Ctrl/Cmd + Z)"
+        >
+          <RotateCcw size={16} />
+          <span className="text-xs font-medium uppercase tracking-wide">
+            Undo
+          </span>
+        </button>
         <button
           onClick={onExport}
           className="p-2 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-800 rounded transition-colors"

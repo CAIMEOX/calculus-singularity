@@ -11,6 +11,8 @@ export type KindType =
   | "Wall";
 
 export type Kind = "abstract-kind";
+export type Backup = "abstract-backup";
+export type GameModel = "abstract-game-model";
 export type Model = GameModel;
 export type Dim = "abstract-dim";
 export type List<_T> = "abstract-list";
@@ -30,27 +32,6 @@ export interface Target {
   id: string;
   position: Position;
   requiredKind?: Kind; // If null, any box satisfies it
-}
-
-export interface GameModel {
-  snapshot: Snapshot;
-  history: List<Snapshot>; // For Undo, avoid recursive types
-  backups: List<{
-    timestamp: number;
-    model: Snapshot;
-  }>;
-}
-
-export interface Snapshot {
-  levelId: number;
-  width: number;
-  height: number;
-  player: Position;
-  moveCount: number;
-  isSolved: boolean;
-  boxes: Box[];
-  inputHistory: List<Direction>;
-  targets: Target[];
 }
 
 export interface Level {
@@ -115,6 +96,23 @@ const {
   createBackup,
   restoreBackup,
   revBackup,
+  modelLevelId,
+  modelWidth,
+  modelHeight,
+  modelPlayer,
+  modelMoveCount,
+  modelIsSolved,
+  modelBoxes,
+  modelTargets,
+  modelInputHistory,
+  modelHasUndo,
+  modelBackupCount,
+  backupTimestamp,
+  backupWidth,
+  backupHeight,
+  backupPlayer,
+  backupMoveCount,
+  backupBoxes,
   indexHistory,
   mkX,
   mkY,
@@ -143,6 +141,23 @@ export {
   createBackup,
   restoreBackup,
   revBackup,
+  modelLevelId,
+  modelWidth,
+  modelHeight,
+  modelPlayer,
+  modelMoveCount,
+  modelIsSolved,
+  modelBoxes,
+  modelTargets,
+  modelInputHistory,
+  modelHasUndo,
+  modelBackupCount,
+  backupTimestamp,
+  backupWidth,
+  backupHeight,
+  backupPlayer,
+  backupMoveCount,
+  backupBoxes,
   indexHistory,
   mkX,
   mkY,

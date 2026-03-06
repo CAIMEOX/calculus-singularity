@@ -14,10 +14,6 @@ function moonbitWatchPlugin() {
       pending = true;
       return buildPromise ?? Promise.resolve();
     }
-    if (building) {
-      pending = true;
-      return buildPromise ?? Promise.resolve();
-    }
     building = true;
     buildPromise = new Promise((resolveBuild, rejectBuild) => {
       const proc = spawn("moon", ["build", "--target", "js"], {
@@ -54,7 +50,7 @@ function moonbitWatchPlugin() {
       await runBuild().catch((err) =>
         console.error("[moonbit-watch] initial build failed", err)
       );
-      const globPath = resolve(__dirname, "singularity/src/**/*.mbt");
+      const globPath = resolve(__dirname, "logic/src/**/*.mbt");
       server.watcher.add(globPath);
       const trigger = (path) => {
         if (!path.endsWith(".mbt")) return;

@@ -40,7 +40,24 @@
                 "kind_inner:kindInner",
                 "kind_name:kindName",
                 "list_to_array:listToArray",
-                "rev_backup:revBackup"
+                "model_level_id:modelLevelId",
+                "model_width:modelWidth",
+                "model_height:modelHeight",
+                "model_player:modelPlayer",
+                "model_move_count:modelMoveCount",
+                "model_is_solved:modelIsSolved",
+                "model_boxes:modelBoxes",
+                "model_targets:modelTargets",
+                "model_input_history:modelInputHistory",
+                "model_has_undo:modelHasUndo",
+                "model_backup_count:modelBackupCount",
+                "rev_backup:revBackup",
+                "backup_timestamp:backupTimestamp",
+                "backup_width:backupWidth",
+                "backup_height:backupHeight",
+                "backup_player:backupPlayer",
+                "backup_move_count:backupMoveCount",
+                "backup_boxes:backupBoxes"
             ]
         }
     }

@@ -47,8 +47,97 @@ pub fn list_to_array(lst : List[Direction]) -> Array[Direction] {
 }
 
 ///|
+pub fn model_level_id(model : GameModel) -> Int {
+  model.snapshot.levelId
+}
+
+///|
+pub fn model_width(model : GameModel) -> Int {
+  model.snapshot.width
+}
+
+///|
+pub fn model_height(model : GameModel) -> Int {
+  model.snapshot.height
+}
+
+///|
+pub fn model_player(model : GameModel) -> Position {
+  model.snapshot.player
+}
+
+///|
+pub fn model_move_count(model : GameModel) -> Int {
+  model.snapshot.moveCount
+}
+
+///|
+pub fn model_is_solved(model : GameModel) -> Bool {
+  model.snapshot.isSolved
+}
+
+///|
+pub fn model_boxes(model : GameModel) -> Array[Box] {
+  model.snapshot.boxes
+}
+
+///|
+pub fn model_targets(model : GameModel) -> Array[Target] {
+  let targets = []
+  for i in 0..<model.snapshot.targets.length() {
+    targets.push(model.snapshot.targets[i])
+  }
+  targets
+}
+
+///|
+pub fn model_input_history(model : GameModel) -> Array[Direction] {
+  list_to_array(model.snapshot.inputHistory)
+}
+
+///|
+pub fn model_has_undo(model : GameModel) -> Bool {
+  model.history.length() > 0
+}
+
+///|
+pub fn model_backup_count(model : GameModel) -> Int {
+  model.backups.length()
+}
+
+///|
 pub fn rev_backup(model : GameModel) -> Array[Backup] {
   model.backups.to_array().rev()
+}
+
+///|
+pub fn backup_timestamp(backup : Backup) -> Int {
+  backup.timestamp
+}
+
+///|
+pub fn backup_width(backup : Backup) -> Int {
+  backup.model.width
+}
+
+///|
+pub fn backup_height(backup : Backup) -> Int {
+  backup.model.height
+}
+
+///|
+pub fn backup_player(backup : Backup) -> Position {
+  backup.model.player
+}
+
+///|
+pub fn backup_move_count(backup : Backup) -> Int {
+  backup.model.moveCount
+}
+
+///|
+pub fn backup_boxes(backup : Backup) -> Array[Box] {
+  backup.model.boxes
 }
 
 ///|

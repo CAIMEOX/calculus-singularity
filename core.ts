@@ -1,16 +1,18 @@
 import {
   Kind,
+  Box,
+  Target,
+  Backup,
   Model,
   Level,
   GameModel,
   Position,
   Dim,
   List,
-  Snapshot,
   Direction,
 } from "./types";
 
-import * as real from "./logic/target/js/release/build/src/src.js";
+import * as real from "./logic/_build/js/debug/build/src/src.js";
 
 export type Int = number;
 export type String = string;
@@ -71,10 +73,25 @@ export interface SrcAPI {
 
   listToArray(lst: List<Direction>): Direction[];
 
-  revBackup(model: Model): Array<{
-    timestamp: number;
-    model: Snapshot;
-  }>;
+  modelLevelId(model: Model): Int;
+  modelWidth(model: Model): Int;
+  modelHeight(model: Model): Int;
+  modelPlayer(model: Model): Position;
+  modelMoveCount(model: Model): Int;
+  modelIsSolved(model: Model): boolean;
+  modelBoxes(model: Model): Array<Box>;
+  modelTargets(model: Model): Array<Target>;
+  modelInputHistory(model: Model): Array<Direction>;
+  modelHasUndo(model: Model): boolean;
+  modelBackupCount(model: Model): Int;
+
+  revBackup(model: Model): Array<Backup>;
+  backupTimestamp(backup: Backup): Int;
+  backupWidth(backup: Backup): Int;
+  backupHeight(backup: Backup): Int;
+  backupPlayer(backup: Backup): Position;
+  backupMoveCount(backup: Backup): Int;
+  backupBoxes(backup: Backup): Array<Box>;
 
   indexHistory(model: Model, index: Int): Model;
   saveLevel(level: Level): String;
