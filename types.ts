@@ -1,4 +1,14 @@
-import Core from "./core";
+import Core, {
+  type BoardProjectionView,
+  type ReplayProjectionView,
+  type BackupProjectionView,
+  projectBoardView,
+  projectReplayView,
+  projectBackupsView,
+  boardProjectionView,
+  replayProjectionView,
+  backupProjectionView,
+} from "./core";
 // Core Data Structures for the Logic Game
 
 export type KindType =
@@ -51,6 +61,11 @@ export interface ReplayData {
   moves: Direction[];
 }
 
+export type BoardProjection = "abstract-board-projection";
+export type ReplayProjection = "abstract-replay-projection";
+export type BackupProjection = "abstract-backup-projection";
+export type { BoardProjectionView, ReplayProjectionView, BackupProjectionView };
+
 export enum Direction {
   Up = 0,
   Down = 1,
@@ -102,6 +117,29 @@ const {
   keyActionCloseBackups,
   keyActionOpenMenu,
   applyReplay,
+  projectBoard,
+  projectReplay,
+  projectBackups,
+  boardProjectionLevelId,
+  boardProjectionWidth,
+  boardProjectionHeight,
+  boardProjectionPlayer,
+  boardProjectionBoxes,
+  boardProjectionTargets,
+  boardProjectionMoveCount,
+  boardProjectionIsSolved,
+  replayProjectionLiveLevelId,
+  replayProjectionLiveMoveCount,
+  replayProjectionLiveIsSolved,
+  replayProjectionDisplayModel,
+  replayProjectionDisplayMoveCount,
+  replayProjectionIsHistoryView,
+  backupProjectionTimestamp,
+  backupProjectionWidth,
+  backupProjectionHeight,
+  backupProjectionPlayer,
+  backupProjectionMoveCount,
+  backupProjectionTermPositions,
   createBackup,
   restoreBackup,
   revBackup,
@@ -156,6 +194,35 @@ export {
   keyActionCloseBackups,
   keyActionOpenMenu,
   applyReplay,
+  projectBoard,
+  projectReplay,
+  projectBackups,
+  boardProjectionLevelId,
+  boardProjectionWidth,
+  boardProjectionHeight,
+  boardProjectionPlayer,
+  boardProjectionBoxes,
+  boardProjectionTargets,
+  boardProjectionMoveCount,
+  boardProjectionIsSolved,
+  replayProjectionLiveLevelId,
+  replayProjectionLiveMoveCount,
+  replayProjectionLiveIsSolved,
+  replayProjectionDisplayModel,
+  replayProjectionDisplayMoveCount,
+  replayProjectionIsHistoryView,
+  backupProjectionTimestamp,
+  backupProjectionWidth,
+  backupProjectionHeight,
+  backupProjectionPlayer,
+  backupProjectionMoveCount,
+  backupProjectionTermPositions,
+  boardProjectionView,
+  replayProjectionView,
+  backupProjectionView,
+  projectBoardView,
+  projectReplayView,
+  projectBackupsView,
   createBackup,
   restoreBackup,
   revBackup,

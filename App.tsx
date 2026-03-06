@@ -4,9 +4,6 @@ import {
   Box,
   Level,
   ReplayData,
-  revBackup,
-  kindToTag,
-  indexHistory,
   getLevels,
   updateModel,
   resetLevel,
@@ -24,21 +21,9 @@ import {
   keyActionCloseBackups,
   keyActionOpenMenu,
   applyReplay,
-  modelLevelId,
-  modelMoveCount,
-  modelIsSolved,
-  modelWidth,
-  modelHeight,
-  modelPlayer,
-  modelBoxes,
-  modelTargets,
-  modelBackupCount,
-  backupTimestamp,
-  backupMoveCount,
-  backupWidth,
-  backupHeight,
-  backupPlayer,
-  backupBoxes,
+  projectBoardView,
+  projectReplayView,
+  projectBackupsView,
 } from "./types";
 
 const LEVELS: Level[] = getLevels();
@@ -76,9 +61,14 @@ function App() {
   // Replay State
   const [historyIndex, setHistoryIndex] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
-  const liveLevelId = modelLevelId(gameModel);
-  const liveMoveCount = modelMoveCount(gameModel);
-  const liveIsSolved = modelIsSolved(gameModel);
+  const replayView = projectReplayView(gameModel, historyIndex ?? -1);
+  const liveLevelId = replayView.liveLevelId;
+  const liveMoveCount = replayView.liveMoveCount;
+  const liveIsSolved = replayView.liveIsSolved;
+  const displayModel = replayView.displayModel;
+  const liveBoard = projectBoardView(gameModel);
+  const displayBoard = projectBoardView(displayModel);
+  const backupViews = projectBackupsView(gameModel);
 
   // Dark Mode Effect
   useEffect(() => {
@@ -105,17 +95,6 @@ function App() {
       });
     }
   }, [liveIsSolved, liveLevelId]);
-
-  // Derived state for display
-  const getDisplayModel = (): GameModel => {
-    if (historyIndex === null || historyIndex >= liveMoveCount) {
-      return gameModel;
-    }
-
-    return indexHistory(gameModel, historyIndex);
-  };
-
-  const displayModel = getDisplayModel();
 
   // Replay Auto-Play Loop
   useEffect(() => {
@@ -251,18 +230,15 @@ function App() {
 
   const switchToEditor = () => {
     const baseLevel = LEVELS.find((l) => l.id === liveLevelId) || editorLevel;
-    const currentPlayer = modelPlayer(gameModel);
-    const currentBoxes = modelBoxes(gameModel);
-    const currentTargets = modelTargets(gameModel);
     const currentLevel: Level = {
       id: liveLevelId > 1000 ? liveLevelId : Date.now(),
       name: baseLevel.name + (liveLevelId <= 1000 ? " (Remix)" : ""),
       description: baseLevel.description,
-      width: modelWidth(gameModel),
-      height: modelHeight(gameModel),
-      playerStart: { ...currentPlayer },
-      boxes: currentBoxes.map((b) => ({ ...b, position: { ...b.position } })),
-      targets: currentTargets.map((t) => ({
+      width: liveBoard.width,
+      height: liveBoard.height,
+      playerStart: { ...liveBoard.player },
+      boxes: liveBoard.boxes.map((b) => ({ ...b, position: { ...b.position } })),
+      targets: liveBoard.targets.map((t) => ({
         ...t,
         position: { ...t.position },
       })),
@@ -303,7 +279,7 @@ function App() {
       <div className="relative max-w-6xl w-full h-[850px] bg-white dark:bg-stone-900 rounded-2xl shadow-2xl overflow-hidden flex flex-col md:flex-row border border-stone-200 dark:border-stone-800">
         {/* Left: Game Area */}
         <div className="flex-1 relative flex flex-col items-center justify-center p-6 bg-stone-100 dark:bg-stone-950/50">
-          {modelIsSolved(displayModel) && (
+          {displayBoard.isSolved && (
             <div className="absolute top-10 left-1/2 -translate-x-1/2 z-30 bg-emerald-600 text-white px-8 py-3 rounded-full shadow-xl animate-bounce font-serif text-lg flex items-center gap-2">
               <span>Q.E.D.</span>
             </div>
@@ -312,14 +288,14 @@ function App() {
           <div className="w-full max-w-xl flex flex-col gap-4">
             <div className="aspect-square w-full">
               <GameCanvas
-                model={displayModel}
+                board={displayBoard}
                 hoveredBox={hoveredBox}
                 onHoverBox={setHoveredBox}
               />
             </div>
 
             <ReplayControls
-              currentStep={historyIndex === null ? liveMoveCount : historyIndex}
+              currentStep={replayView.displayMoveCount}
               totalSteps={liveMoveCount}
               onStepChange={(step) => {
                 setHistoryIndex(step === liveMoveCount ? null : step);
@@ -412,33 +388,31 @@ function App() {
                   </span>
                 </div>
 
-                {modelBackupCount(gameModel) === 0 && (
+                {backupViews.length === 0 && (
                   <div className="text-center py-10 text-stone-400 italic font-serif">
                     No snapshots available.
                   </div>
                 )}
 
-                {revBackup(gameModel).map((backup) => {
-                  const timestamp = backupTimestamp(backup);
-                  const width = backupWidth(backup);
-                  const height = backupHeight(backup);
-                  const player = backupPlayer(backup);
-                  const terms = backupBoxes(backup).filter(
-                    (b) => kindToTag(b.kind) !== "Wall"
-                  );
+                {backupViews.map((backup) => {
+                  const timestamp = backup.timestamp;
+                  const width = backup.width;
+                  const height = backup.height;
+                  const player = backup.player;
+                  const terms = backup.termPositions;
                   return (
                     <div
                       key={timestamp}
                       className="relative group bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg p-4 shadow-sm hover:shadow-md transition-all flex gap-4 overflow-hidden"
                     >
                       <div className="w-20 h-20 bg-stone-100 dark:bg-stone-900 rounded border border-stone-200 dark:border-stone-700 flex-shrink-0 relative overflow-hidden">
-                        {terms.map((b, i) => (
+                        {terms.map((position, i) => (
                           <div
                             key={i}
                             className="absolute w-2 h-2 rounded-full bg-stone-800 dark:bg-stone-400 opacity-50"
                             style={{
-                              left: `${(b.position.x / width) * 100}%`,
-                              top: `${(b.position.y / height) * 100}%`,
+                              left: `${(position.x / width) * 100}%`,
+                              top: `${(position.y / height) * 100}%`,
                             }}
                           />
                         ))}
@@ -456,7 +430,7 @@ function App() {
                           {new Date(timestamp).toLocaleTimeString()}
                         </div>
                         <div className="text-xs text-stone-500 dark:text-stone-400 mt-1">
-                          Moves: {backupMoveCount(backup)} • Terms: {terms.length}
+                          Moves: {backup.moveCount} • Terms: {terms.length}
                         </div>
                       </div>
 

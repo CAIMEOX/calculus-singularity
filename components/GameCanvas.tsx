@@ -1,33 +1,28 @@
 
 import React, { useMemo } from 'react';
 import {
-  GameModel,
+  BoardProjectionView,
   isSamePos,
   Box,
   Position,
   kindToTag,
-  modelWidth,
-  modelHeight,
-  modelBoxes,
-  modelTargets,
-  modelPlayer,
 } from '../types';
 import { KindRenderer } from './KindRenderer';
 import { User, Flag } from 'lucide-react';
 
 interface Props {
-  model: GameModel;
+  board: BoardProjectionView;
   hoveredBox: Box | null;
   onHoverBox: (box: Box | null) => void;
   onCellClick?: (pos: Position) => void;
 }
 
-export const GameCanvas: React.FC<Props> = ({ model, hoveredBox, onHoverBox, onCellClick }) => {
-  const width = modelWidth(model);
-  const height = modelHeight(model);
-  const boxes = modelBoxes(model);
-  const targets = modelTargets(model);
-  const player = modelPlayer(model);
+export const GameCanvas: React.FC<Props> = ({ board, hoveredBox, onHoverBox, onCellClick }) => {
+  const width = board.width;
+  const height = board.height;
+  const boxes = board.boxes;
+  const targets = board.targets;
+  const player = board.player;
   const gridStyle = {
     display: 'grid',
     gridTemplateColumns: `repeat(${width}, minmax(0, 1fr))`,

@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import {
   Level,
-  GameModel,
   Position,
   Kind,
   KF,
@@ -12,7 +11,9 @@ import {
   insertGrid,
   deleteGrid,
   updateCell,
-  loadLevel, saveLevel
+  loadLevel,
+  saveLevel,
+  projectBoardView,
 } from "../types";
 import { GameCanvas } from "./GameCanvas";
 import { EditorToolbar } from "./editor/EditorToolbar";
@@ -152,7 +153,8 @@ export const LevelEditor: React.FC<Props> = ({
     reader.readAsText(file);
   };
 
-  const previewModel: GameModel = resetLevel(level);
+  const previewModel = resetLevel(level);
+  const previewBoard = projectBoardView(previewModel);
 
   return (
     <div className="flex flex-col h-screen bg-stone-100 dark:bg-stone-950 transition-colors duration-300">
@@ -173,7 +175,7 @@ export const LevelEditor: React.FC<Props> = ({
         <div className="flex-1 overflow-auto bg-stone-200/50 dark:bg-stone-900/50 p-8 flex items-center justify-center relative transition-colors duration-300">
           <div className="bg-white dark:bg-stone-800 p-1 rounded shadow-sm w-full max-w-[600px] transition-colors duration-300">
             <GameCanvas
-              model={previewModel}
+              board={previewBoard}
               hoveredBox={null}
               onHoverBox={() => {}}
               onCellClick={handleCellClick}

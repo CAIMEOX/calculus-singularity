@@ -10,6 +10,9 @@ import {
   Dim,
   List,
   Direction,
+  BoardProjection,
+  ReplayProjection,
+  BackupProjection,
 } from "./types";
 
 import * as real from "./logic/_build/js/debug/build/src/src.js";
@@ -60,6 +63,29 @@ export interface SrcAPI {
   keyActionCloseBackups(): Int;
   keyActionOpenMenu(): Int;
   applyReplay(level: Level, moves: Array<Direction>): GameModel;
+  projectBoard(model: Model): BoardProjection;
+  projectReplay(model: Model, history_index: Int): ReplayProjection;
+  projectBackups(model: Model): Array<BackupProjection>;
+  boardProjectionLevelId(proj: BoardProjection): Int;
+  boardProjectionWidth(proj: BoardProjection): Int;
+  boardProjectionHeight(proj: BoardProjection): Int;
+  boardProjectionPlayer(proj: BoardProjection): Position;
+  boardProjectionBoxes(proj: BoardProjection): Array<Box>;
+  boardProjectionTargets(proj: BoardProjection): Array<Target>;
+  boardProjectionMoveCount(proj: BoardProjection): Int;
+  boardProjectionIsSolved(proj: BoardProjection): boolean;
+  replayProjectionLiveLevelId(proj: ReplayProjection): Int;
+  replayProjectionLiveMoveCount(proj: ReplayProjection): Int;
+  replayProjectionLiveIsSolved(proj: ReplayProjection): boolean;
+  replayProjectionDisplayModel(proj: ReplayProjection): GameModel;
+  replayProjectionDisplayMoveCount(proj: ReplayProjection): Int;
+  replayProjectionIsHistoryView(proj: ReplayProjection): boolean;
+  backupProjectionTimestamp(proj: BackupProjection): Int;
+  backupProjectionWidth(proj: BackupProjection): Int;
+  backupProjectionHeight(proj: BackupProjection): Int;
+  backupProjectionPlayer(proj: BackupProjection): Position;
+  backupProjectionMoveCount(proj: BackupProjection): Int;
+  backupProjectionTermPositions(proj: BackupProjection): Array<Position>;
 
   updateCell(
     level: Level,
@@ -115,5 +141,84 @@ export interface SrcAPI {
 }
 
 const api = real as unknown as SrcAPI;
+
+export interface BoardProjectionView {
+  levelId: Int;
+  width: Int;
+  height: Int;
+  player: Position;
+  boxes: Array<Box>;
+  targets: Array<Target>;
+  moveCount: Int;
+  isSolved: boolean;
+}
+
+export interface ReplayProjectionView {
+  liveLevelId: Int;
+  liveMoveCount: Int;
+  liveIsSolved: boolean;
+  displayModel: GameModel;
+  displayMoveCount: Int;
+  isHistoryView: boolean;
+}
+
+export interface BackupProjectionView {
+  timestamp: Int;
+  width: Int;
+  height: Int;
+  player: Position;
+  moveCount: Int;
+  termPositions: Array<Position>;
+}
+
+export function boardProjectionView(proj: BoardProjection): BoardProjectionView {
+  return {
+    levelId: api.boardProjectionLevelId(proj),
+    width: api.boardProjectionWidth(proj),
+    height: api.boardProjectionHeight(proj),
+    player: api.boardProjectionPlayer(proj),
+    boxes: api.boardProjectionBoxes(proj),
+    targets: api.boardProjectionTargets(proj),
+    moveCount: api.boardProjectionMoveCount(proj),
+    isSolved: api.boardProjectionIsSolved(proj),
+  };
+}
+
+export function replayProjectionView(proj: ReplayProjection): ReplayProjectionView {
+  return {
+    liveLevelId: api.replayProjectionLiveLevelId(proj),
+    liveMoveCount: api.replayProjectionLiveMoveCount(proj),
+    liveIsSolved: api.replayProjectionLiveIsSolved(proj),
+    displayModel: api.replayProjectionDisplayModel(proj),
+    displayMoveCount: api.replayProjectionDisplayMoveCount(proj),
+    isHistoryView: api.replayProjectionIsHistoryView(proj),
+  };
+}
+
+export function backupProjectionView(proj: BackupProjection): BackupProjectionView {
+  return {
+    timestamp: api.backupProjectionTimestamp(proj),
+    width: api.backupProjectionWidth(proj),
+    height: api.backupProjectionHeight(proj),
+    player: api.backupProjectionPlayer(proj),
+    moveCount: api.backupProjectionMoveCount(proj),
+    termPositions: api.backupProjectionTermPositions(proj),
+  };
+}
+
+export function projectBoardView(model: Model): BoardProjectionView {
+  return boardProjectionView(api.projectBoard(model));
+}
+
+export function projectReplayView(
+  model: Model,
+  historyIndex: Int
+): ReplayProjectionView {
+  return replayProjectionView(api.projectReplay(model, historyIndex));
+}
+
+export function projectBackupsView(model: Model): Array<BackupProjectionView> {
+  return api.projectBackups(model).map(backupProjectionView);
+}
 
 export default api;
