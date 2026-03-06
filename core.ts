@@ -10,15 +10,22 @@ import {
   Dim,
   List,
   Direction,
-  BoardProjection,
-  ReplayProjection,
-  BackupProjection,
 } from "./types";
 
 import * as real from "./logic/_build/js/debug/build/src/src.js";
 
 export type Int = number;
 export type String = string;
+
+type BoardProjectionHandle = {
+  readonly __opaque_board_projection: unique symbol;
+};
+type ReplayProjectionHandle = {
+  readonly __opaque_replay_projection: unique symbol;
+};
+type BackupProjectionHandle = {
+  readonly __opaque_backup_projection: unique symbol;
+};
 
 export interface SrcAPI {
   mk_wall(): Kind;
@@ -63,29 +70,29 @@ export interface SrcAPI {
   keyActionCloseBackups(): Int;
   keyActionOpenMenu(): Int;
   applyReplay(level: Level, moves: Array<Direction>): GameModel;
-  projectBoard(model: Model): BoardProjection;
-  projectReplay(model: Model, history_index: Int): ReplayProjection;
-  projectBackups(model: Model): Array<BackupProjection>;
-  boardProjectionLevelId(proj: BoardProjection): Int;
-  boardProjectionWidth(proj: BoardProjection): Int;
-  boardProjectionHeight(proj: BoardProjection): Int;
-  boardProjectionPlayer(proj: BoardProjection): Position;
-  boardProjectionBoxes(proj: BoardProjection): Array<Box>;
-  boardProjectionTargets(proj: BoardProjection): Array<Target>;
-  boardProjectionMoveCount(proj: BoardProjection): Int;
-  boardProjectionIsSolved(proj: BoardProjection): boolean;
-  replayProjectionLiveLevelId(proj: ReplayProjection): Int;
-  replayProjectionLiveMoveCount(proj: ReplayProjection): Int;
-  replayProjectionLiveIsSolved(proj: ReplayProjection): boolean;
-  replayProjectionDisplayModel(proj: ReplayProjection): GameModel;
-  replayProjectionDisplayMoveCount(proj: ReplayProjection): Int;
-  replayProjectionIsHistoryView(proj: ReplayProjection): boolean;
-  backupProjectionTimestamp(proj: BackupProjection): Int;
-  backupProjectionWidth(proj: BackupProjection): Int;
-  backupProjectionHeight(proj: BackupProjection): Int;
-  backupProjectionPlayer(proj: BackupProjection): Position;
-  backupProjectionMoveCount(proj: BackupProjection): Int;
-  backupProjectionTermPositions(proj: BackupProjection): Array<Position>;
+  projectBoard(model: Model): BoardProjectionHandle;
+  projectReplay(model: Model, history_index: Int): ReplayProjectionHandle;
+  projectBackups(model: Model): Array<BackupProjectionHandle>;
+  boardProjectionLevelId(proj: BoardProjectionHandle): Int;
+  boardProjectionWidth(proj: BoardProjectionHandle): Int;
+  boardProjectionHeight(proj: BoardProjectionHandle): Int;
+  boardProjectionPlayer(proj: BoardProjectionHandle): Position;
+  boardProjectionBoxes(proj: BoardProjectionHandle): Array<Box>;
+  boardProjectionTargets(proj: BoardProjectionHandle): Array<Target>;
+  boardProjectionMoveCount(proj: BoardProjectionHandle): Int;
+  boardProjectionIsSolved(proj: BoardProjectionHandle): boolean;
+  replayProjectionLiveLevelId(proj: ReplayProjectionHandle): Int;
+  replayProjectionLiveMoveCount(proj: ReplayProjectionHandle): Int;
+  replayProjectionLiveIsSolved(proj: ReplayProjectionHandle): boolean;
+  replayProjectionDisplayModel(proj: ReplayProjectionHandle): GameModel;
+  replayProjectionDisplayMoveCount(proj: ReplayProjectionHandle): Int;
+  replayProjectionIsHistoryView(proj: ReplayProjectionHandle): boolean;
+  backupProjectionTimestamp(proj: BackupProjectionHandle): Int;
+  backupProjectionWidth(proj: BackupProjectionHandle): Int;
+  backupProjectionHeight(proj: BackupProjectionHandle): Int;
+  backupProjectionPlayer(proj: BackupProjectionHandle): Position;
+  backupProjectionMoveCount(proj: BackupProjectionHandle): Int;
+  backupProjectionTermPositions(proj: BackupProjectionHandle): Array<Position>;
 
   updateCell(
     level: Level,
@@ -171,7 +178,7 @@ export interface BackupProjectionView {
   termPositions: Array<Position>;
 }
 
-export function boardProjectionView(proj: BoardProjection): BoardProjectionView {
+function boardProjectionView(proj: BoardProjectionHandle): BoardProjectionView {
   return {
     levelId: api.boardProjectionLevelId(proj),
     width: api.boardProjectionWidth(proj),
@@ -184,7 +191,7 @@ export function boardProjectionView(proj: BoardProjection): BoardProjectionView 
   };
 }
 
-export function replayProjectionView(proj: ReplayProjection): ReplayProjectionView {
+function replayProjectionView(proj: ReplayProjectionHandle): ReplayProjectionView {
   return {
     liveLevelId: api.replayProjectionLiveLevelId(proj),
     liveMoveCount: api.replayProjectionLiveMoveCount(proj),
@@ -195,7 +202,7 @@ export function replayProjectionView(proj: ReplayProjection): ReplayProjectionVi
   };
 }
 
-export function backupProjectionView(proj: BackupProjection): BackupProjectionView {
+function backupProjectionView(proj: BackupProjectionHandle): BackupProjectionView {
   return {
     timestamp: api.backupProjectionTimestamp(proj),
     width: api.backupProjectionWidth(proj),

@@ -5,9 +5,6 @@ import Core, {
   projectBoardView,
   projectReplayView,
   projectBackupsView,
-  boardProjectionView,
-  replayProjectionView,
-  backupProjectionView,
 } from "./core";
 // Core Data Structures for the Logic Game
 
@@ -61,9 +58,6 @@ export interface ReplayData {
   moves: Direction[];
 }
 
-export type BoardProjection = "abstract-board-projection";
-export type ReplayProjection = "abstract-replay-projection";
-export type BackupProjection = "abstract-backup-projection";
 export type { BoardProjectionView, ReplayProjectionView, BackupProjectionView };
 
 export enum Direction {
@@ -117,29 +111,6 @@ const {
   keyActionCloseBackups,
   keyActionOpenMenu,
   applyReplay,
-  projectBoard,
-  projectReplay,
-  projectBackups,
-  boardProjectionLevelId,
-  boardProjectionWidth,
-  boardProjectionHeight,
-  boardProjectionPlayer,
-  boardProjectionBoxes,
-  boardProjectionTargets,
-  boardProjectionMoveCount,
-  boardProjectionIsSolved,
-  replayProjectionLiveLevelId,
-  replayProjectionLiveMoveCount,
-  replayProjectionLiveIsSolved,
-  replayProjectionDisplayModel,
-  replayProjectionDisplayMoveCount,
-  replayProjectionIsHistoryView,
-  backupProjectionTimestamp,
-  backupProjectionWidth,
-  backupProjectionHeight,
-  backupProjectionPlayer,
-  backupProjectionMoveCount,
-  backupProjectionTermPositions,
   createBackup,
   restoreBackup,
   revBackup,
@@ -194,32 +165,6 @@ export {
   keyActionCloseBackups,
   keyActionOpenMenu,
   applyReplay,
-  projectBoard,
-  projectReplay,
-  projectBackups,
-  boardProjectionLevelId,
-  boardProjectionWidth,
-  boardProjectionHeight,
-  boardProjectionPlayer,
-  boardProjectionBoxes,
-  boardProjectionTargets,
-  boardProjectionMoveCount,
-  boardProjectionIsSolved,
-  replayProjectionLiveLevelId,
-  replayProjectionLiveMoveCount,
-  replayProjectionLiveIsSolved,
-  replayProjectionDisplayModel,
-  replayProjectionDisplayMoveCount,
-  replayProjectionIsHistoryView,
-  backupProjectionTimestamp,
-  backupProjectionWidth,
-  backupProjectionHeight,
-  backupProjectionPlayer,
-  backupProjectionMoveCount,
-  backupProjectionTermPositions,
-  boardProjectionView,
-  replayProjectionView,
-  backupProjectionView,
   projectBoardView,
   projectReplayView,
   projectBackupsView,
