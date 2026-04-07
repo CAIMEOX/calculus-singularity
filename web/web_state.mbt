@@ -19,8 +19,6 @@ using @model {
   jump_to_history,
   key_control_action,
   key_to_direction,
-  kind_to_string,
-  kind_to_tag,
   load_level,
   load_replay,
   model_boxes,

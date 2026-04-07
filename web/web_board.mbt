@@ -9,7 +9,6 @@ priv struct BoardLookup {
 
 ///|
 fn kind_badge(kind : Kind, compact? : Bool = false) -> @html.Html {
-  let tag = kind_to_tag(kind)
   let label = if compact {
     match kind {
       Wall => " "
@@ -21,25 +20,44 @@ fn kind_badge(kind : Kind, compact? : Bool = false) -> @html.Html {
       Pi2 => "pi2"
     }
   } else {
-    kind_to_string(kind)
+    kind_text(kind)
   }
-  let tone = match tag {
-    "Wall" =>
+  let tone = match kind {
+    Wall =>
       "inline-flex items-center justify-center border border-stone-900 px-2 py-1 text-xs font-semibold bg-stone-900 text-stone-100"
-    "Atom" =>
+    Atom(_) =>
       "inline-flex items-center justify-center border border-blue-200 px-2 py-1 text-xs font-semibold bg-blue-100 text-blue-800"
-    "Implication" =>
+    Implication(_, _) =>
       "inline-flex items-center justify-center border border-amber-200 px-2 py-1 text-xs font-semibold bg-amber-100 text-amber-900"
-    "And" =>
+    And(_, _) =>
       "inline-flex items-center justify-center border border-emerald-200 px-2 py-1 text-xs font-semibold bg-emerald-100 text-emerald-900"
-    "Neg" =>
+    Neg(_) =>
       "inline-flex items-center justify-center border border-rose-200 px-2 py-1 text-xs font-semibold bg-rose-100 text-rose-900"
-    "Pi1" | "Pi2" =>
+    Pi1 | Pi2 =>
       "inline-flex items-center justify-center border border-violet-200 px-2 py-1 text-xs font-semibold bg-violet-100 text-violet-900"
-    _ =>
-      "inline-flex items-center justify-center border border-stone-200 px-2 py-1 text-xs font-semibold bg-stone-100 text-stone-800"
   }
   @html.span(class=tone, label)
+}
+
+///|
+fn kind_text(kind : Kind) -> String {
+  match kind {
+    Wall => "Wall"
+    Atom(name) => name
+    Implication(left, right) => "(\{kind_text(left)} -> \{kind_text(right)})"
+    And(left, right) => "(\{kind_text(left)} & \{kind_text(right)})"
+    Neg(inner) => "~\{kind_text(inner)}"
+    Pi1 => "pi1"
+    Pi2 => "pi2"
+  }
+}
+
+///|
+fn is_wall_kind(kind : Kind) -> Bool {
+  match kind {
+    Wall => true
+    _ => false
+  }
 }
 
 ///|
@@ -141,7 +159,7 @@ fn board_grid_view(
       let box = find_box_at(width, boxes, lookup, pos)
       let is_player = player == pos
       let is_wall = match box {
-        Some(b) => kind_to_tag(b.kind) == "Wall"
+        Some(b) => is_wall_kind(b.kind)
         None => false
       }
       let is_hovered = match (box, hovered_box_id) {
@@ -231,7 +249,7 @@ fn board_sidebar_terms(
   hovered_box_id : String?,
 ) -> @html.Html {
   let term_rows = model_boxes(game)
-    .filter(box => kind_to_tag(box.kind) != "Wall")
+    .filter(box => !is_wall_kind(box.kind))
     .map(box => {
       let row_class = if hovered_box_id is Some(id) && id == box.id {
         "border border-blue-300/70 bg-blue-50/90 px-4 py-3 dark:border-blue-500/40 dark:bg-blue-950/30"
@@ -242,7 +260,7 @@ fn board_sidebar_terms(
         class=row_class,
         @html.p(
           class="text-sm font-medium text-stone-900 dark:text-stone-100",
-          kind_to_string(box.kind),
+          kind_text(box.kind),
         ),
       )
     })
@@ -268,7 +286,7 @@ fn board_sidebar_goals(game : GameModel) -> @html.Html {
       class="space-y-2",
       model_targets(game).map(target => {
         let goal_text = match target.requiredKind {
-          Some(kind) => kind_to_string(kind)
+          Some(kind) => kind_text(kind)
           None => "Any term"
         }
         @html.div(
@@ -340,7 +358,7 @@ fn editor_grid_view(
       let box = find_box_at(width, boxes, lookup, pos)
       let is_player = player == pos
       let is_wall = match box {
-        Some(b) => kind_to_tag(b.kind) == "Wall"
+        Some(b) => is_wall_kind(b.kind)
         None => false
       }
       let cell_children : Array[@html.Html] = []

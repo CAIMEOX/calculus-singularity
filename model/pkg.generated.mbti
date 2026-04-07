@@ -30,10 +30,6 @@ pub fn key_control_action(String, Bool, Bool, Bool, Bool) -> KeyAction
 
 pub fn key_to_direction(String) -> Direction?
 
-pub fn kind_to_string(Kind) -> String
-
-pub fn kind_to_tag(Kind) -> String
-
 pub fn load_level(String) -> Level?
 
 pub fn load_replay(String) -> ReplayData?

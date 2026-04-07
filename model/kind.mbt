@@ -41,24 +41,6 @@ impl Show for Kind with output(self, logger) {
 }
 
 ///|
-pub fn kind_to_string(kind : Kind) -> String {
-  kind.to_string()
-}
-
-///|
-pub fn kind_to_tag(kind : Kind) -> String {
-  match kind {
-    Kind::Wall => "Wall"
-    Kind::Atom(_) => "Atom"
-    Kind::Implication(_, _) => "Implication"
-    Kind::And(_, _) => "And"
-    Kind::Pi1 => "Pi1"
-    Kind::Pi2 => "Pi2"
-    Kind::Neg(_) => "Neg"
-  }
-}
-
-///|
 pub(all) enum Direction {
   Up = 0
   Down = 1
