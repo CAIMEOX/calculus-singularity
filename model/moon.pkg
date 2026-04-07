@@ -1,0 +1,8 @@
+import {
+  "moonbitlang/core/json",
+  "moonbitlang/core/list",
+  "moonbitlang/core/ref",
+  "moonbitlang/core/cmp",
+}
+
+supported_targets = "js"

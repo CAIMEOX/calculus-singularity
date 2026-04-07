@@ -43,9 +43,7 @@ fn kind_badge(kind : Kind, compact? : Bool = false) -> @html.Html {
 }
 
 ///|
-fn notice_view(
-  model : AppModel,
-) -> @html.Html {
+fn notice_view(model : AppModel) -> @html.Html {
   match model.notice {
     None => @html.nothing
     Some(notice) => {
@@ -55,10 +53,7 @@ fn notice_view(
         Error =>
           "pointer-events-none fixed right-4 top-4 z-50 w-[min(26rem,calc(100vw-2rem))] border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 shadow-lg shadow-rose-900/10"
       }
-      @html.div(
-        class=shell_class,
-        @html.p(class="leading-6", notice.text),
-      )
+      @html.div(class=shell_class, @html.p(class="leading-6", notice.text))
     }
   }
 }
@@ -69,28 +64,34 @@ fn board_cell_index(width : Int, pos : Position) -> Int {
 }
 
 ///|
-fn build_board_lookup(board : BoardProjection) -> BoardLookup {
-  let cell_count = board.width * board.height
+fn build_board_lookup(
+  width : Int,
+  height : Int,
+  boxes : Array[Box],
+  targets : Array[Target],
+) -> BoardLookup {
+  let cell_count = width * height
   let boxes_by_cell = Array::make(cell_count, -1)
   let targets_by_cell = Array::make(cell_count, -1)
-  board.boxes.eachi((index, box) => {
-    boxes_by_cell.set(board_cell_index(board.width, box.position), index)
+  boxes.eachi((index, box) => {
+    boxes_by_cell.set(board_cell_index(width, box.position), index)
   })
-  board.targets.eachi((index, target) => {
-    targets_by_cell.set(board_cell_index(board.width, target.position), index)
+  targets.eachi((index, target) => {
+    targets_by_cell.set(board_cell_index(width, target.position), index)
   })
   { boxesByCell: boxes_by_cell, targetsByCell: targets_by_cell }
 }
 
 ///|
 fn find_box_at(
-  board : BoardProjection,
+  width : Int,
+  boxes : Array[Box],
   lookup : BoardLookup,
   pos : Position,
 ) -> Box? {
-  let index = lookup.boxesByCell[board_cell_index(board.width, pos)]
+  let index = lookup.boxesByCell[board_cell_index(width, pos)]
   if index >= 0 {
-    Some(board.boxes[index])
+    Some(boxes[index])
   } else {
     None
   }
@@ -98,13 +99,14 @@ fn find_box_at(
 
 ///|
 fn find_target_at(
-  board : BoardProjection,
+  width : Int,
+  targets : Array[Target],
   lookup : BoardLookup,
   pos : Position,
 ) -> Target? {
-  let index = lookup.targetsByCell[board_cell_index(board.width, pos)]
+  let index = lookup.targetsByCell[board_cell_index(width, pos)]
   if index >= 0 {
-    Some(board.targets[index])
+    Some(targets[index])
   } else {
     None
   }
@@ -120,19 +122,24 @@ fn cell_floor_class(target : Target?) -> String {
 
 ///|
 fn board_grid_view(
-  board : BoardProjection,
+  game : GameModel,
   hovered_box_id : String?,
   dispatch : @rabbita.Dispatch[AppMsg],
   fit? : BoardFit? = None,
 ) -> @html.Html {
-  let lookup = build_board_lookup(board)
+  let width = model_width(game)
+  let height = model_height(game)
+  let player = model_player(game)
+  let boxes = model_boxes(game)
+  let targets = model_targets(game)
+  let lookup = build_board_lookup(width, height, boxes, targets)
   let cells : Array[@html.Html] = []
-  for y in 0..<board.height {
-    for x in 0..<board.width {
-      let pos = { x, y }
-      let target = find_target_at(board, lookup, pos)
-      let box = find_box_at(board, lookup, pos)
-      let is_player = board.player == pos
+  for y in 0..<height {
+    for x in 0..<width {
+      let pos : Position = { x, y }
+      let target = find_target_at(width, targets, lookup, pos)
+      let box = find_box_at(width, boxes, lookup, pos)
+      let is_player = player == pos
       let is_wall = match box {
         Some(b) => kind_to_tag(b.kind) == "Wall"
         None => false
@@ -197,8 +204,8 @@ fn board_grid_view(
       (
         "mx-auto grid gap-2",
         [
-          "grid-template-columns: repeat(\{board.width}, minmax(0, 1fr));",
-          "grid-template-rows: repeat(\{board.height}, minmax(0, 1fr));",
+          "grid-template-columns: repeat(\{width}, minmax(0, 1fr));",
+          "grid-template-rows: repeat(\{height}, minmax(0, 1fr));",
           "width: \{size.width}px;",
           "height: \{size.height}px;",
         ],
@@ -207,9 +214,9 @@ fn board_grid_view(
       (
         "mx-auto grid w-full max-w-[920px] xl:max-w-[960px] gap-2",
         [
-          "grid-template-columns: repeat(\{board.width}, minmax(0, 1fr));",
-          "grid-template-rows: repeat(\{board.height}, minmax(0, 1fr));",
-          "aspect-ratio: \{board.width} / \{board.height};",
+          "grid-template-columns: repeat(\{width}, minmax(0, 1fr));",
+          "grid-template-rows: repeat(\{height}, minmax(0, 1fr));",
+          "aspect-ratio: \{width} / \{height};",
         ],
       )
   }
@@ -220,10 +227,10 @@ fn board_grid_view(
 
 ///|
 fn board_sidebar_terms(
-  board : BoardProjection,
+  game : GameModel,
   hovered_box_id : String?,
 ) -> @html.Html {
-  let term_rows = board.boxes
+  let term_rows = model_boxes(game)
     .filter(box => kind_to_tag(box.kind) != "Wall")
     .map(box => {
       let row_class = if hovered_box_id is Some(id) && id == box.id {
@@ -250,8 +257,8 @@ fn board_sidebar_terms(
 }
 
 ///|
-fn board_sidebar_goals(board : BoardProjection) -> @html.Html {
-  if board.isSolved {
+fn board_sidebar_goals(game : GameModel) -> @html.Html {
+  if model_is_solved(game) {
     @html.div(
       class="border border-emerald-300/80 bg-emerald-50/90 px-4 py-4 text-sm font-semibold text-emerald-800",
       "Proof complete.",
@@ -259,7 +266,7 @@ fn board_sidebar_goals(board : BoardProjection) -> @html.Html {
   } else {
     @html.div(
       class="space-y-2",
-      board.targets.map(target => {
+      model_targets(game).map(target => {
         let goal_text = match target.requiredKind {
           Some(kind) => kind_to_string(kind)
           None => "Any term"
@@ -318,15 +325,20 @@ fn editor_grid_view(
   editor : EditorModel,
   dispatch : @rabbita.Dispatch[AppMsg],
 ) -> @html.Html {
-  let board = project_level(editor.level)
-  let lookup = build_board_lookup(board)
+  let level = editor.level
+  let width = level.width
+  let height = level.height
+  let player = level.playerStart
+  let boxes = level.boxes
+  let targets = level.targets
+  let lookup = build_board_lookup(width, height, boxes, targets)
   let cells : Array[@html.Html] = []
-  for y in 0..<board.height {
-    for x in 0..<board.width {
-      let pos = { x, y }
-      let target = find_target_at(board, lookup, pos)
-      let box = find_box_at(board, lookup, pos)
-      let is_player = board.player == pos
+  for y in 0..<height {
+    for x in 0..<width {
+      let pos : Position = { x, y }
+      let target = find_target_at(width, targets, lookup, pos)
+      let box = find_box_at(width, boxes, lookup, pos)
+      let is_player = player == pos
       let is_wall = match box {
         Some(b) => kind_to_tag(b.kind) == "Wall"
         None => false
@@ -370,9 +382,9 @@ fn editor_grid_view(
     @html.div(
       class="mx-auto grid w-full max-w-[920px] gap-2",
       style=[
-        "grid-template-columns: repeat(\{board.width}, minmax(0, 1fr));",
-        "grid-template-rows: repeat(\{board.height}, minmax(0, 1fr));",
-        "aspect-ratio: \{board.width} / \{board.height};",
+        "grid-template-columns: repeat(\{width}, minmax(0, 1fr));",
+        "grid-template-rows: repeat(\{height}, minmax(0, 1fr));",
+        "aspect-ratio: \{width} / \{height};",
       ],
       cells,
     ),
@@ -611,7 +623,7 @@ fn backup_overlay(
   dispatch : @rabbita.Dispatch[AppMsg],
 ) -> @html.Html {
   guard model.showBackups else { return @html.nothing }
-  let backups = project_backups(model.gameModel)
+  let backups = rev_backup(model.gameModel)
   @html.div(
     class="fixed inset-0 z-40 flex items-center justify-center bg-stone-950/60 px-4",
     [
@@ -645,16 +657,18 @@ fn backup_overlay(
                       @html.div(class="space-y-1", [
                         @html.p(
                           class="text-sm font-semibold text-stone-900 dark:text-stone-100",
-                          "Backup #\{backup.timestamp}",
+                          "Backup #\{backup_timestamp(backup)}",
                         ),
                         @html.p(
                           class="text-xs text-stone-500",
-                          "Moves: \{backup.moveCount} | Size: \{backup.width}x\{backup.height}",
+                          "Moves: \{backup_move_count(backup)} | Size: \{backup_width(backup)}x\{backup_height(backup)}",
                         ),
                       ]),
                       @html.button(
                         class="rounded-lg bg-stone-900 px-3 py-2 text-sm font-semibold text-white dark:bg-stone-100 dark:text-stone-900",
-                        on_click=dispatch(RestoreBackup(backup.timestamp)),
+                        on_click=dispatch(
+                          RestoreBackup(backup_timestamp(backup)),
+                        ),
                         "Restore",
                       ),
                     ]),

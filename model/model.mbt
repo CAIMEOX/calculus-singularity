@@ -15,7 +15,7 @@ struct Backup {
 } derive(Eq)
 
 ///|
-struct Level {
+pub(all) struct Level {
   id : Int
   name : String
   description : String
@@ -40,7 +40,7 @@ struct Snapshot {
 } derive(Eq)
 
 ///|
-struct Target {
+pub(all) struct Target {
   id : String
   position : Position
   requiredKind : Kind?
@@ -94,6 +94,36 @@ fn snapshot_get_box(
     Some(snapshot.boxes[index])
   } else {
     None
+  }
+}
+
+///|
+fn scan_blocked(
+  model : GameModel,
+  snapshot : Snapshot,
+  box_lookup : Array[Int],
+  dir : Direction,
+  chain : Array[Box],
+  pos : Position,
+) -> Blocked {
+  if model.is_out_of_bounds(pos) {
+    Bound
+  } else {
+    match snapshot_get_box(snapshot, box_lookup, pos) {
+      Some({ kind: Wall, .. }) => MeetWall
+      Some(box) => {
+        chain.push(box)
+        scan_blocked(
+          model,
+          snapshot,
+          box_lookup,
+          dir,
+          chain,
+          box.position.get_next_pos(dir),
+        )
+      }
+      None => Empty
+    }
   }
 }
 
@@ -195,18 +225,14 @@ pub fn update_model(model : GameModel, dir : Direction) -> GameModel {
     model
   } else {
     let chain = [first_box]
-    let blocked : Blocked = loop first_box.position.get_next_pos(dir) {
-      pos if model.is_out_of_bounds(pos) => break Bound
-      pos =>
-        match snapshot_get_box(snapshot, box_lookup, pos) {
-          Some({ kind: Wall, .. }) => break MeetWall
-          Some(b) => {
-            chain.push(b)
-            continue pos.get_next_pos(dir)
-          }
-          None => break Empty
-        }
-    }
+    let blocked = scan_blocked(
+      model,
+      snapshot,
+      box_lookup,
+      dir,
+      chain,
+      first_box.position.get_next_pos(dir),
+    )
     (match blocked {
       Empty => model.push_chain(dir, chain)
       Bound => model.squish(dir, chain)

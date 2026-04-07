@@ -36,12 +36,10 @@ fn play_panel_button(
     } else {
       "border border-stone-900 bg-stone-900 px-4 py-3 text-left text-sm font-semibold text-white dark:border-stone-100 dark:bg-stone-100 dark:text-stone-900"
     }
+  } else if dense {
+    "border border-stone-300/70 bg-white/60 px-3 py-2 text-left text-xs font-semibold text-stone-700 dark:border-stone-700 dark:bg-stone-900/40 dark:text-stone-200"
   } else {
-    if dense {
-      "border border-stone-300/70 bg-white/60 px-3 py-2 text-left text-xs font-semibold text-stone-700 dark:border-stone-700 dark:bg-stone-900/40 dark:text-stone-200"
-    } else {
-      "border border-stone-300/70 bg-white/60 px-4 py-3 text-left text-sm font-semibold text-stone-700 dark:border-stone-700 dark:bg-stone-900/40 dark:text-stone-200"
-    }
+    "border border-stone-300/70 bg-white/60 px-4 py-3 text-left text-sm font-semibold text-stone-700 dark:border-stone-700 dark:bg-stone-900/40 dark:text-stone-200"
   }
   @html.button(class=class_name, on_click=dispatch(msg), label)
 }
@@ -55,7 +53,7 @@ fn handle_play_keydown(
     keyboard.key(),
     keyboard.ctrl_key(),
     keyboard.meta_key(),
-    model.gameModel.snapshot.isSolved,
+    model_is_solved(model.gameModel),
     model.showBackups,
   )
   if model.showBackups {
@@ -80,7 +78,7 @@ fn handle_play_keydown(
     }
   } else {
     match key_to_direction(keyboard.key()) {
-      Some(dir) if !model.gameModel.snapshot.isSolved =>
+      Some(dir) if !model_is_solved(model.gameModel) =>
         with_live_game(model, update_model(model.gameModel, dir))
       _ => model
     }
@@ -128,7 +126,10 @@ fn show_notice(
   extra_cmd? : @rabbita.Cmd = @rabbita.none,
 ) -> (@rabbita.Cmd, AppModel) {
   let next = set_notice(model, tone, text)
-  with_cmd(next, @rabbita.batch([extra_cmd, notice_dismiss_cmd(dispatch, next)]))
+  with_cmd(
+    next,
+    @rabbita.batch([extra_cmd, notice_dismiss_cmd(dispatch, next)]),
+  )
 }
 
 ///|
@@ -264,7 +265,7 @@ fn app_update(
       )
     ExportReplay => {
       let replay = save_replay(
-        model.gameModel.snapshot.levelId,
+        model_level_id(model.gameModel),
         now_millis(),
         model_input_history(model.gameModel),
       )
@@ -624,7 +625,6 @@ fn menu_view(
           class="rounded-3xl border border-dashed border-stone-300 bg-white/70 p-6 dark:border-stone-700 dark:bg-stone-900/70",
           [
             @html.h2(class="display-font mb-2 text-3xl", "Editor"),
-            
             @html.div(class="flex flex-wrap gap-3", [
               @html.button(
                 class="rounded-xl bg-stone-900 px-4 py-2 text-sm font-semibold text-white dark:bg-stone-100 dark:text-stone-900",
@@ -646,12 +646,12 @@ fn menu_view(
 ///|
 fn replay_controls(
   dispatch : @rabbita.Dispatch[AppMsg],
-  replay : ReplayProjection,
   current_step : Int,
+  total_steps : Int,
+  is_history_view : Bool,
   is_playing : Bool,
   dense? : Bool = false,
 ) -> @html.Html {
-  let total_steps = replay.liveMoveCount
   let rail_class = if dense {
     "game-replay-rail shrink-0 px-5 py-4"
   } else {
@@ -682,8 +682,11 @@ fn replay_controls(
             "/ \{total_steps}",
           ),
         ]),
-        if replay.isHistoryView {
-          @html.span(class="text-xs text-stone-500 dark:text-stone-400", "history")
+        if is_history_view {
+          @html.span(
+            class="text-xs text-stone-500 dark:text-stone-400",
+            "history",
+          )
         } else {
           @html.nothing
         },
@@ -698,8 +701,8 @@ fn replay_controls(
         empty_children,
       ),
       @html.div(class="flex flex-wrap gap-2", [
-        play_panel_button(dispatch, ReplayToStart, "Start", dense=dense),
-        play_panel_button(dispatch, ReplayStepPrev, "Prev", dense=dense),
+        play_panel_button(dispatch, ReplayToStart, "Start", dense~),
+        play_panel_button(dispatch, ReplayStepPrev, "Prev", dense~),
         play_panel_button(
           dispatch,
           ToggleReplay,
@@ -709,11 +712,11 @@ fn replay_controls(
             "Play"
           },
           primary=true,
-          dense=dense,
+          dense~,
         ),
-        play_panel_button(dispatch, ReplayStepNext, "Next", dense=dense),
-        play_panel_button(dispatch, ReplayToLive, "Live", dense=dense),
-        if replay.isHistoryView {
+        play_panel_button(dispatch, ReplayStepNext, "Next", dense~),
+        play_panel_button(dispatch, ReplayToLive, "Live", dense~),
+        if is_history_view {
           @html.button(
             class=if dense {
               "border border-amber-300 bg-amber-50 px-3 py-2 text-left text-xs font-semibold text-amber-900"
@@ -767,7 +770,7 @@ fn play_command_deck(
 
 ///|
 fn play_context_card(
-  board : BoardProjection,
+  game : GameModel,
   hovered_box_id : String?,
   compact? : Bool = false,
 ) -> @html.Html {
@@ -779,26 +782,20 @@ fn play_context_card(
   @html.section(class=shell_class, [
     @html.div(
       class="min-h-0 flex-1 overflow-auto text-sm text-stone-600 dark:text-stone-300",
-      board_sidebar_terms(board, hovered_box_id),
+      board_sidebar_terms(game, hovered_box_id),
     ),
   ])
 }
 
 ///|
-fn play_objective_card(
-  play : PlayViewData,
-  compact? : Bool = false,
-) -> @html.Html {
+fn play_objective_card(game : GameModel, compact? : Bool = false) -> @html.Html {
   let shell_class = if compact {
     "game-sidebar-card flex h-full min-w-[316px] max-w-[344px] flex-col p-4"
   } else {
     "game-sidebar-card flex min-h-0 flex-col p-4"
   }
   @html.section(class=shell_class, [
-    @html.div(
-      class="min-h-0 flex-1 overflow-auto",
-      board_sidebar_goals(play.liveBoard),
-    ),
+    @html.div(class="min-h-0 flex-1 overflow-auto", board_sidebar_goals(game)),
   ])
 }
 
@@ -813,11 +810,7 @@ fn play_stage(
   } else {
     "game-stage grid min-h-0 flex-1 p-5 xl:p-6"
   }
-  let board_padding = if play.layout.shortHeight {
-    "py-1"
-  } else {
-    "py-2"
-  }
+  let board_padding = if play.layout.shortHeight { "py-1" } else { "py-2" }
   @html.section(
     class=stage_class,
     style=["grid-template-rows: minmax(0, 1fr) auto;"],
@@ -825,7 +818,7 @@ fn play_stage(
       @html.div(
         class="flex min-h-0 items-center justify-center overflow-hidden \{board_padding}",
         board_grid_view(
-          play.displayBoard,
+          play.displayModel,
           model.hoveredBoxId,
           dispatch,
           fit=Some(play.layout.boardFit),
@@ -836,8 +829,9 @@ fn play_stage(
         style=["min-height: \{play.layout.replayHeight}px;"],
         replay_controls(
           dispatch,
-          play.replay,
           play.currentStep,
+          play.totalSteps,
+          play.isHistoryView,
           model.isPlaying,
           dense=play.layout.shortHeight || play.layout.mode == Compact,
         ),
@@ -862,8 +856,8 @@ fn play_wide_body(
           class="flex h-full min-h-0 flex-col gap-4 overflow-auto pr-1",
           [
             play_command_deck(dispatch),
-            play_context_card(play.displayBoard, model.hoveredBoxId),
-            play_objective_card(play),
+            play_context_card(play.displayModel, model.hoveredBoxId),
+            play_objective_card(model.gameModel),
           ],
         ),
       ]),
@@ -887,11 +881,11 @@ fn play_compact_body(
           @html.div(class="flex h-full gap-3 pr-3", [
             play_command_deck(dispatch, compact=true),
             play_context_card(
-              play.displayBoard,
+              play.displayModel,
               model.hoveredBoxId,
               compact=true,
             ),
-            play_objective_card(play, compact=true),
+            play_objective_card(model.gameModel, compact=true),
           ]),
         ]),
       ],

@@ -1,5 +1,5 @@
 import {
-  "username/temp_moon/src",
+  "username/temp_moon/web",
 }
 
 supported_targets = "js"

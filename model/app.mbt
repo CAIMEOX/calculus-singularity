@@ -102,7 +102,7 @@ pub fn apply_replay(level : Level, moves : Array[Direction]) -> GameModel {
 }
 
 ///|
-struct ReplayData {
+pub(all) struct ReplayData {
   levelId : Int
   timestamp : Int
   moves : Array[Direction]

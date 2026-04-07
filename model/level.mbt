@@ -21,13 +21,13 @@ pub fn Level::new_level() -> Level {
 }
 
 ///|
-enum Dim {
+pub(all) enum Dim {
   X
   Y
 } derive(Eq)
 
 ///|
-fn[T] Dim::run(dim : Dim, x : T, y : T) -> T {
+pub fn[T] Dim::run(dim : Dim, x : T, y : T) -> T {
   match dim {
     X => x
     Y => y

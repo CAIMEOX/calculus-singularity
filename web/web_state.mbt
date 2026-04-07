@@ -1,4 +1,54 @@
 ///|
+using @model {
+  type Box,
+  type Dim,
+  type GameModel,
+  type Kind,
+  type Level,
+  type Position,
+  type Target,
+  type Tool,
+  backup_height,
+  backup_move_count,
+  backup_timestamp,
+  backup_width,
+  apply_replay,
+  create_backup,
+  get_levels,
+  index_history,
+  jump_to_history,
+  key_action_close_backups,
+  key_action_open_backups,
+  key_action_open_menu,
+  key_action_reset,
+  key_action_undo,
+  key_control_action,
+  key_to_direction,
+  kind_to_string,
+  kind_to_tag,
+  load_level,
+  load_replay,
+  mk_X,
+  mk_Y,
+  model_boxes,
+  model_height,
+  model_input_history,
+  model_is_solved,
+  model_level_id,
+  model_move_count,
+  model_player,
+  model_targets,
+  model_width,
+  reset_level,
+  rev_backup,
+  restore_backup,
+  save_level,
+  save_replay,
+  undo,
+  update_model,
+}
+
+///|
 priv enum AppViewMode {
   Menu
   Play
@@ -78,10 +128,10 @@ priv struct PlayLayout {
 
 ///|
 priv struct PlayViewData {
-  replay : ReplayProjection
-  displayBoard : BoardProjection
-  liveBoard : BoardProjection
+  displayModel : GameModel
   currentStep : Int
+  totalSteps : Int
+  isHistoryView : Bool
   layout : PlayLayout
 }
 
@@ -169,14 +219,6 @@ fn initial_app_model() -> AppModel {
 }
 
 ///|
-fn replay_index(history_index : Int?) -> Int {
-  match history_index {
-    Some(index) => index
-    None => -1
-  }
-}
-
-///|
 fn fit_board(
   board_width : Int,
   board_height : Int,
@@ -194,7 +236,7 @@ fn fit_board(
 }
 
 ///|
-fn derive_play_layout(model : AppModel, board : BoardProjection) -> PlayLayout {
+fn derive_play_layout(model : AppModel, board : GameModel) -> PlayLayout {
   let viewport = model.viewport
   let is_wide = viewport.width >= 1240 && viewport.height >= 760
   let short_height = viewport.height < 840
@@ -297,8 +339,8 @@ fn derive_play_layout(model : AppModel, board : BoardProjection) -> PlayLayout {
       Compact
     },
     boardFit: fit_board(
-      board.width,
-      board.height,
+      model_width(board),
+      model_height(board),
       board_width_budget,
       board_height_budget,
     ),
@@ -311,14 +353,20 @@ fn derive_play_layout(model : AppModel, board : BoardProjection) -> PlayLayout {
 
 ///|
 fn derive_play_view(model : AppModel) -> PlayViewData {
-  let replay = project_replay(model.gameModel, replay_index(model.historyIndex))
-  let display_board = project_board(replay.displayModel)
+  let total_steps = live_move_count(model)
+  let current_step = current_display_step(model)
+  let is_history_view = current_step < total_steps
+  let display_model = if is_history_view {
+    index_history(model.gameModel, current_step)
+  } else {
+    model.gameModel
+  }
   {
-    replay,
-    displayBoard: display_board,
-    liveBoard: project_board(model.gameModel),
-    currentStep: current_display_step(model),
-    layout: derive_play_layout(model, display_board),
+    displayModel: display_model,
+    currentStep: current_step,
+    totalSteps: total_steps,
+    isHistoryView: is_history_view,
+    layout: derive_play_layout(model, display_model),
   }
 }
 
@@ -338,7 +386,7 @@ fn is_builtin_level(level_id : Int) -> Bool {
 
 ///|
 fn current_level_name(model : AppModel) -> String {
-  let level_id = model.gameModel.snapshot.levelId
+  let level_id = model_level_id(model.gameModel)
   match find_level(level_id) {
     Some(level) => level.name
     None => model.editor.level.name
@@ -347,7 +395,7 @@ fn current_level_name(model : AppModel) -> String {
 
 ///|
 fn current_level_description(model : AppModel) -> String {
-  let level_id = model.gameModel.snapshot.levelId
+  let level_id = model_level_id(model.gameModel)
   match find_level(level_id) {
     Some(level) => level.description
     None => model.editor.level.description
@@ -365,23 +413,24 @@ fn solved_count(solved_levels : Map[Int, Bool]) -> Int {
 
 ///|
 fn current_display_step(model : AppModel) -> Int {
+  let total_steps = live_move_count(model)
   match model.historyIndex {
-    Some(step) => step
-    None => live_move_count(model)
+    Some(step) if step >= 0 && step < total_steps => step
+    _ => total_steps
   }
 }
 
 ///|
 fn live_move_count(model : AppModel) -> Int {
-  model.gameModel.snapshot.moveCount
+  model_move_count(model.gameModel)
 }
 
 ///|
 fn with_game(model : AppModel, next_game : GameModel) -> AppModel {
-  let level_changed = next_game.snapshot.levelId !=
-    model.gameModel.snapshot.levelId
-  let solved_levels = if next_game.snapshot.isSolved {
-    model.solvedLevels..set(next_game.snapshot.levelId, true)
+  let next_level_id = model_level_id(next_game)
+  let level_changed = next_level_id != model_level_id(model.gameModel)
+  let solved_levels = if model_is_solved(next_game) {
+    model.solvedLevels..set(next_level_id, true)
   } else {
     model.solvedLevels
   }
@@ -451,7 +500,7 @@ fn replay_seek(model : AppModel, value : String) -> AppModel {
 
 ///|
 fn current_or_editor_level(model : AppModel) -> Level {
-  let level_id = model.gameModel.snapshot.levelId
+  let level_id = model_level_id(model.gameModel)
   match find_level(level_id) {
     Some(level) => level
     None => model.editor.level
@@ -572,7 +621,7 @@ fn delete_custom_level(levels : Array[Level], level_id : Int) -> Array[Level] {
 
 ///|
 fn replay_export_name(model : AppModel) -> String {
-  "replay_level_\{model.gameModel.snapshot.levelId}.json"
+  "replay_level_\{model_level_id(model.gameModel)}.json"
 }
 
 ///|
@@ -582,9 +631,10 @@ fn level_export_name(level : Level) -> String {
 
 ///|
 fn editor_from_live_board(model : AppModel) -> Level {
-  let snapshot = model.gameModel.snapshot
+  let game = model.gameModel
   let base = current_or_editor_level(model)
-  let is_builtin = is_builtin_level(snapshot.levelId)
+  let level_id = model_level_id(game)
+  let is_builtin = is_builtin_level(level_id)
   {
     id: if is_builtin {
       now_millis()
@@ -597,11 +647,11 @@ fn editor_from_live_board(model : AppModel) -> Level {
       model.editor.level.name
     },
     description: base.description,
-    width: snapshot.width,
-    height: snapshot.height,
-    playerStart: snapshot.player,
-    boxes: snapshot.boxes.copy(),
-    targets: snapshot_targets(snapshot),
+    width: model_width(game),
+    height: model_height(game),
+    playerStart: model_player(game),
+    boxes: model_boxes(game).copy(),
+    targets: model_targets(game),
   }
 }
 

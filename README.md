@@ -7,4 +7,10 @@
 3. Open the app in the browser:
    `http://localhost:3000/` or the next free port Vite prints
 
-The frontend now runs directly from the MoonBit + Rabbita build under `logic/`.
+Project layout:
+
+- `model/`: pure game model, level data, replay/projector logic
+- `web/`: Rabbita UI, browser IO, persisted saved levels
+- `cmd/main/`: JS entry point mounted by Vite
+
+The frontend now runs directly from the MoonBit + Rabbita build at project root.

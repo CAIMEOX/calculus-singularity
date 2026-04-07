@@ -10,13 +10,13 @@ pub(all) enum Kind {
 } derive(Eq, ToJson, @json.FromJson)
 
 ///|
-struct Position {
+pub(all) struct Position {
   x : Int
   y : Int
 } derive(Eq, ToJson, @json.FromJson)
 
 ///|
-struct Box {
+pub(all) struct Box {
   id : String
   kind : Kind
   position : Position
@@ -59,7 +59,7 @@ pub fn kind_to_tag(kind : Kind) -> String {
 }
 
 ///|
-enum Direction {
+pub(all) enum Direction {
   Up = 0
   Down = 1
   Left = 2

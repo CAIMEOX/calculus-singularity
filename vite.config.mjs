@@ -2,18 +2,20 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { defineConfig } from "vite";
 
+const rootDir = process.cwd();
+
 function moonbitWatchPlugin() {
-  const logicDir = path.resolve(__dirname, "logic");
   const watchGlobs = [
-    path.resolve(logicDir, "src/**/*.mbt"),
-    path.resolve(logicDir, "cmd/**/*.mbt"),
-    path.resolve(logicDir, "moon.mod.json"),
-    path.resolve(logicDir, "**/moon.pkg"),
-    path.resolve(logicDir, "**/moon.pkg.json"),
+    path.resolve(rootDir, "model/**/*.mbt"),
+    path.resolve(rootDir, "web/**/*.mbt"),
+    path.resolve(rootDir, "cmd/**/*.mbt"),
+    path.resolve(rootDir, "moon.mod.json"),
+    path.resolve(rootDir, "**/moon.pkg"),
+    path.resolve(rootDir, "**/moon.pkg.json"),
   ];
   let building = false;
   let pending = false;
-  let buildPromise: Promise<void> | null = null;
+  let buildPromise = null;
 
   const runBuild = () => {
     if (building) {
@@ -23,7 +25,7 @@ function moonbitWatchPlugin() {
     building = true;
     buildPromise = new Promise((resolveBuild, rejectBuild) => {
       const proc = spawn("moon", ["build", "cmd/main", "--target", "js"], {
-        cwd: logicDir,
+        cwd: rootDir,
         stdio: "inherit",
       });
       proc.on("error", (err) => {
@@ -36,16 +38,16 @@ function moonbitWatchPlugin() {
         if (code !== 0) {
           buildPromise = null;
           rejectBuild(
-            new Error(`moon build failed with exit code ${code ?? "unknown"}`)
+            new Error(`moon build failed with exit code ${code ?? "unknown"}`),
           );
           return;
         }
         buildPromise = null;
-        resolveBuild(void 0);
+        resolveBuild();
         if (pending) {
           pending = false;
           runBuild().catch((err) =>
-            console.error("[moonbit-watch] rebuild failed", err)
+            console.error("[moonbit-watch] rebuild failed", err),
           );
         }
       });
@@ -57,11 +59,11 @@ function moonbitWatchPlugin() {
     name: "moonbit-watch",
     async configureServer(server) {
       await runBuild().catch((err) =>
-        console.error("[moonbit-watch] initial build failed", err)
+        console.error("[moonbit-watch] initial build failed", err),
       );
       server.watcher.add(watchGlobs);
-      const trigger = (changedPath: string) => {
-        const relativePath = path.relative(logicDir, changedPath);
+      const trigger = (changedPath) => {
+        const relativePath = path.relative(rootDir, changedPath);
         if (relativePath.startsWith("..") || path.isAbsolute(relativePath)) {
           return;
         }
@@ -78,7 +80,7 @@ function moonbitWatchPlugin() {
             server.ws.send({ type: "full-reload" });
           })
           .catch((err) =>
-            console.error("[moonbit-watch] rebuild failed", err)
+            console.error("[moonbit-watch] rebuild failed", err),
           );
       };
       server.watcher.on("add", trigger);
@@ -97,9 +99,4 @@ export default defineConfig({
     host: "0.0.0.0",
   },
   plugins: [moonbitWatchPlugin()],
-  resolve: {
-    alias: {
-      "@": path.resolve(__dirname, "."),
-    },
-  },
 });

@@ -1,0 +1,13 @@
+import {
+  "username/temp_moon/model",
+  "moonbitlang/core/json",
+  "moonbitlang/core/list",
+  "moonbitlang/core/cmp",
+  "moonbit-community/rabbita",
+  "moonbit-community/rabbita/cmd",
+  "moonbit-community/rabbita/html",
+  "moonbit-community/rabbita/sub",
+  "moonbit-community/rabbita/common",
+}
+
+supported_targets = "js"
