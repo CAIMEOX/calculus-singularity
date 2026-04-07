@@ -1,0 +1,9 @@
+import {
+  "username/temp_moon/src",
+}
+
+supported_targets = "js"
+
+options(
+  "is-main": true,
+)

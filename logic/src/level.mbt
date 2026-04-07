@@ -1,5 +1,5 @@
 ///|
-let counter : Ref[Int] = @ref.new(10)
+let counter : Ref[Int] = @ref.new(10000)
 
 ///|
 const MAX_SIZE = 30
@@ -109,10 +109,12 @@ pub fn Level::delete_grid(level : Level, axis : Dim) -> Level {
   let max = axis.run(level.width - 1, level.height - 1)
   guard max >= 3 else { level }
   let should_keep = (pos : Position) => axis.run(pos.x != index, pos.y != index)
-  let shift = (pos : Position) => match axis {
-    X if pos.x > index => { x: pos.x - 1, y: pos.y }
-    Y if pos.y > index => { x: pos.x, y: pos.y - 1 }
-    _ => pos
+  let shift = (pos : Position) => {
+    match axis {
+      X if pos.x > index => { x: pos.x - 1, y: pos.y }
+      Y if pos.y > index => { x: pos.x, y: pos.y - 1 }
+      _ => pos
+    }
   }
   let boxes = level.boxes
     .filter(b => should_keep(b.position))

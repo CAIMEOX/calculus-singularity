@@ -40,11 +40,13 @@ impl Show for Kind with output(self, logger) {
   logger.write_string(self.to_string())
 }
 
+///|
 pub fn kind_to_string(kind : Kind) -> String {
   kind.to_string()
 }
 
-pub fn kind_to_tag(kind: Kind) -> String {
+///|
+pub fn kind_to_tag(kind : Kind) -> String {
   match kind {
     Kind::Wall => "Wall"
     Kind::Atom(_) => "Atom"
@@ -60,8 +62,6 @@ pub fn kind_to_tag(kind: Kind) -> String {
 enum Direction {
   Up = 0
   Down = 1
-  Left = 2 
+  Left = 2
   Right = 3
-} derive(Eq)
-
-
+} derive(Eq, ToJson, @json.FromJson)

@@ -1,0 +1,642 @@
+///|
+priv enum AppViewMode {
+  Menu
+  Play
+  Edit
+} derive(Eq)
+
+///|
+priv enum NoticeTone {
+  Success
+  Error
+}
+
+///|
+priv struct Notice {
+  id : Int
+  tone : NoticeTone
+  text : String
+}
+
+///|
+priv enum EditorBuilder {
+  AtomBuilder
+  Pi1Builder
+  Pi2Builder
+  AndBuilder
+  ImplBuilder
+  NegBuilder
+} derive(Eq)
+
+///|
+priv struct EditorModel {
+  level : Level
+  history : @list.List[Level]
+  tool : Tool
+  builder : EditorBuilder
+  atomName : String
+}
+
+///|
+priv struct AppModel {
+  viewMode : AppViewMode
+  gameModel : GameModel
+  editor : EditorModel
+  customLevels : Array[Level]
+  viewport : @common.Viewport
+  hoveredBoxId : String?
+  showBackups : Bool
+  darkMode : Bool
+  solvedLevels : Map[Int, Bool]
+  historyIndex : Int?
+  isPlaying : Bool
+  nextNoticeId : Int
+  notice : Notice?
+}
+
+///|
+priv enum PlayLayoutMode {
+  Wide
+  Compact
+} derive(Eq)
+
+///|
+priv struct BoardFit {
+  width : Int
+  height : Int
+}
+
+///|
+priv struct PlayLayout {
+  mode : PlayLayoutMode
+  boardFit : BoardFit
+  hudWidth : Int
+  compactHudHeight : Int
+  replayHeight : Int
+  shortHeight : Bool
+}
+
+///|
+priv struct PlayViewData {
+  replay : ReplayProjection
+  displayBoard : BoardProjection
+  liveBoard : BoardProjection
+  currentStep : Int
+  layout : PlayLayout
+}
+
+///|
+priv enum AppMsg {
+  SelectLevel(Int)
+  OpenMenu
+  OpenEditor
+  OpenEditorFromPlay
+  ReturnFromEditor
+  ToggleDarkMode
+  DismissNotice(Int)
+  SetHoveredBox(String?)
+  ViewportChanged(@common.Viewport)
+  KeyDown(@common.Keyboard)
+  CreateBackup
+  RestoreBackup(Int)
+  OpenBackups
+  CloseBackups
+  UndoMove
+  ResetLevelMsg
+  ExportReplay
+  ImportReplay
+  ReplayImportLoaded(String)
+  ReplayImportFailed(String)
+  ReplayToStart
+  ReplaySeek(String)
+  ReplayStepPrev
+  ReplayStepNext
+  ReplayToLive
+  ToggleReplay
+  ReplayTick
+  RestoreHistory
+  EditorSetName(String)
+  EditorSetDescription(String)
+  EditorResize(Dim, String)
+  EditorInsert(Dim, Int)
+  EditorDelete(Dim)
+  EditorSetTool(Tool)
+  EditorSetBuilder(String)
+  EditorSetAtomName(String)
+  EditorApplyCell(Position)
+  EditorUndo
+  EditorPlayLevel
+  SaveEditorLevel
+  PlayCustomLevel(Int)
+  EditCustomLevel(Int)
+  DeleteCustomLevel(Int)
+  EditorExportLevel
+  EditorImportLevel
+  EditorImportLoaded(String)
+  EditorImportFailed(String)
+}
+
+///|
+fn initial_editor_model() -> EditorModel {
+  {
+    level: Level::new_level(),
+    history: @list.empty(),
+    tool: WallTool,
+    builder: AtomBuilder,
+    atomName: "A",
+  }
+}
+
+///|
+fn initial_app_model() -> AppModel {
+  let levels = get_levels()
+  let first_level = levels[0]
+  {
+    viewMode: Menu,
+    gameModel: reset_level(first_level),
+    editor: initial_editor_model(),
+    customLevels: load_saved_levels(),
+    viewport: initial_viewport(),
+    hoveredBoxId: None,
+    showBackups: false,
+    darkMode: false,
+    solvedLevels: {},
+    historyIndex: None,
+    isPlaying: false,
+    nextNoticeId: 0,
+    notice: None,
+  }
+}
+
+///|
+fn replay_index(history_index : Int?) -> Int {
+  match history_index {
+    Some(index) => index
+    None => -1
+  }
+}
+
+///|
+fn fit_board(
+  board_width : Int,
+  board_height : Int,
+  max_width : Int,
+  max_height : Int,
+) -> BoardFit {
+  let safe_width = @cmp.maximum(max_width, 1)
+  let safe_height = @cmp.maximum(max_height, 1)
+  let width_from_height = safe_height * board_width / board_height
+  if width_from_height <= safe_width {
+    { width: width_from_height, height: safe_height }
+  } else {
+    { width: safe_width, height: safe_width * board_height / board_width }
+  }
+}
+
+///|
+fn derive_play_layout(model : AppModel, board : BoardProjection) -> PlayLayout {
+  let viewport = model.viewport
+  let is_wide = viewport.width >= 1240 && viewport.height >= 760
+  let short_height = viewport.height < 840
+  let hud_width = if viewport.width >= 1500 { 368 } else { 340 }
+  let compact_hud_height = if viewport.height < 760 { 188 } else { 216 }
+  let replay_height = if short_height {
+    if is_wide {
+      178
+    } else {
+      164
+    }
+  } else if is_wide {
+    208
+  } else {
+    188
+  }
+  let chrome_x = if viewport.width >= 1024 {
+    72
+  } else if viewport.width >= 768 {
+    52
+  } else {
+    28
+  }
+  let chrome_y = if viewport.width >= 1024 {
+    56
+  } else if viewport.width >= 768 {
+    42
+  } else {
+    26
+  }
+  let panel_x = if viewport.width >= 1280 {
+    66
+  } else if viewport.width >= 768 {
+    52
+  } else {
+    28
+  }
+  let header_height = if is_wide {
+    if short_height {
+      178
+    } else {
+      206
+    }
+  } else if viewport.width >= 768 {
+    160
+  } else {
+    144
+  }
+  let notice_height = match model.notice {
+    Some(_) => if viewport.width >= 768 { 80 } else { 96 }
+    None => 0
+  }
+  let section_gap = if is_wide { 24 } else { 18 }
+  let stage_padding = if is_wide {
+    40
+  } else if viewport.width >= 768 {
+    30
+  } else {
+    22
+  }
+  let stage_header_height = if short_height {
+    if is_wide {
+      54
+    } else {
+      46
+    }
+  } else if is_wide {
+    72
+  } else {
+    56
+  }
+  let frame_padding = if viewport.width >= 768 { 56 } else { 40 }
+  let main_width = @cmp.minimum(viewport.width - chrome_x, 1520)
+  let main_height = viewport.height - chrome_y
+  let body_height = @cmp.maximum(
+    main_height - header_height - notice_height - section_gap,
+    260,
+  )
+  let stage_column_width = if is_wide {
+    main_width - panel_x - hud_width - section_gap
+  } else {
+    main_width - panel_x
+  }
+  let stage_height = if is_wide {
+    body_height
+  } else {
+    body_height - compact_hud_height - section_gap
+  }
+  let board_width_budget = stage_column_width - stage_padding - frame_padding
+  let board_height_budget = stage_height -
+    stage_padding -
+    frame_padding -
+    stage_header_height -
+    replay_height -
+    section_gap
+  {
+    mode: if is_wide {
+      Wide
+    } else {
+      Compact
+    },
+    boardFit: fit_board(
+      board.width,
+      board.height,
+      board_width_budget,
+      board_height_budget,
+    ),
+    hudWidth: hud_width,
+    compactHudHeight: compact_hud_height,
+    replayHeight: replay_height,
+    shortHeight: short_height,
+  }
+}
+
+///|
+fn derive_play_view(model : AppModel) -> PlayViewData {
+  let replay = project_replay(model.gameModel, replay_index(model.historyIndex))
+  let display_board = project_board(replay.displayModel)
+  {
+    replay,
+    displayBoard: display_board,
+    liveBoard: project_board(model.gameModel),
+    currentStep: current_display_step(model),
+    layout: derive_play_layout(model, display_board),
+  }
+}
+
+///|
+fn find_level(level_id : Int) -> Level? {
+  let levels = get_levels()
+  match levels.search_by(level => level.id == level_id) {
+    Some(index) => Some(levels[index])
+    None => None
+  }
+}
+
+///|
+fn is_builtin_level(level_id : Int) -> Bool {
+  find_level(level_id) is Some(_)
+}
+
+///|
+fn current_level_name(model : AppModel) -> String {
+  let level_id = model.gameModel.snapshot.levelId
+  match find_level(level_id) {
+    Some(level) => level.name
+    None => model.editor.level.name
+  }
+}
+
+///|
+fn current_level_description(model : AppModel) -> String {
+  let level_id = model.gameModel.snapshot.levelId
+  match find_level(level_id) {
+    Some(level) => level.description
+    None => model.editor.level.description
+  }
+}
+
+///|
+fn solved_count(solved_levels : Map[Int, Bool]) -> Int {
+  let mut count = 0
+  for _, _ in solved_levels {
+    count += 1
+  }
+  count
+}
+
+///|
+fn current_display_step(model : AppModel) -> Int {
+  match model.historyIndex {
+    Some(step) => step
+    None => live_move_count(model)
+  }
+}
+
+///|
+fn live_move_count(model : AppModel) -> Int {
+  model.gameModel.snapshot.moveCount
+}
+
+///|
+fn with_game(model : AppModel, next_game : GameModel) -> AppModel {
+  let level_changed = next_game.snapshot.levelId !=
+    model.gameModel.snapshot.levelId
+  let solved_levels = if next_game.snapshot.isSolved {
+    model.solvedLevels..set(next_game.snapshot.levelId, true)
+  } else {
+    model.solvedLevels
+  }
+  {
+    ..model,
+    gameModel: next_game,
+    solvedLevels: solved_levels,
+    historyIndex: if level_changed {
+      None
+    } else {
+      model.historyIndex
+    },
+    isPlaying: if level_changed {
+      false
+    } else {
+      model.isPlaying
+    },
+    showBackups: if level_changed {
+      false
+    } else {
+      model.showBackups
+    },
+  }
+}
+
+///|
+fn with_live_game(model : AppModel, next_game : GameModel) -> AppModel {
+  { ..with_game(model, next_game), historyIndex: None, isPlaying: false }
+}
+
+///|
+fn replay_step_prev(model : AppModel) -> AppModel {
+  let max_steps = live_move_count(model)
+  match model.historyIndex {
+    Some(step) if step > 0 =>
+      { ..model, historyIndex: Some(step - 1), isPlaying: false }
+    Some(_) => { ..model, historyIndex: Some(0), isPlaying: false }
+    None if max_steps > 0 =>
+      { ..model, historyIndex: Some(max_steps - 1), isPlaying: false }
+    None => model
+  }
+}
+
+///|
+fn replay_step_next(model : AppModel) -> AppModel {
+  let max_steps = live_move_count(model)
+  match model.historyIndex {
+    Some(step) if step + 1 < max_steps =>
+      { ..model, historyIndex: Some(step + 1), isPlaying: false }
+    Some(_) => { ..model, historyIndex: None, isPlaying: false }
+    None => model
+  }
+}
+
+///|
+fn replay_seek(model : AppModel, value : String) -> AppModel {
+  let total_steps = live_move_count(model)
+  let step = parse_int_or(value, current_display_step(model))
+  if step >= total_steps {
+    { ..model, historyIndex: None, isPlaying: false }
+  } else if step <= 0 {
+    { ..model, historyIndex: Some(0), isPlaying: false }
+  } else {
+    { ..model, historyIndex: Some(step), isPlaying: false }
+  }
+}
+
+///|
+fn current_or_editor_level(model : AppModel) -> Level {
+  let level_id = model.gameModel.snapshot.levelId
+  match find_level(level_id) {
+    Some(level) => level
+    None => model.editor.level
+  }
+}
+
+///|
+fn selected_kind(editor : EditorModel) -> Kind {
+  match editor.builder {
+    AtomBuilder =>
+      Atom(if editor.atomName == "" { "?" } else { editor.atomName })
+    Pi1Builder => Pi1
+    Pi2Builder => Pi2
+    AndBuilder => And(Atom("A"), Atom("B"))
+    ImplBuilder => Implication(Atom("P"), Atom("Q"))
+    NegBuilder => Neg(Atom("A"))
+  }
+}
+
+///|
+fn editor_builder_from_value(value : String) -> EditorBuilder {
+  match value {
+    "pi1" => Pi1Builder
+    "pi2" => Pi2Builder
+    "and" => AndBuilder
+    "impl" => ImplBuilder
+    "neg" => NegBuilder
+    _ => AtomBuilder
+  }
+}
+
+///|
+fn set_notice(model : AppModel, tone : NoticeTone, text : String) -> AppModel {
+  let next_notice_id = model.nextNoticeId + 1
+  {
+    ..model,
+    nextNoticeId: next_notice_id,
+    notice: Some({ id: next_notice_id, tone, text }),
+  }
+}
+
+///|
+fn clear_notice(model : AppModel) -> AppModel {
+  { ..model, notice: None }
+}
+
+///|
+fn dismiss_notice(model : AppModel, notice_id : Int) -> AppModel {
+  match model.notice {
+    Some(notice) if notice.id == notice_id => clear_notice(model)
+    _ => model
+  }
+}
+
+///|
+fn apply_editor_change(
+  model : AppModel,
+  updater : (Level) -> Level,
+) -> AppModel {
+  let prev = model.editor.level
+  let next = updater(prev)
+  if next == prev {
+    model
+  } else {
+    {
+      ..model,
+      notice: None,
+      editor: {
+        ..model.editor,
+        level: next,
+        history: @list.cons(prev, model.editor.history),
+      },
+    }
+  }
+}
+
+///|
+fn set_editor_level(model : AppModel, level : Level) -> AppModel {
+  {
+    ..model,
+    notice: None,
+    editor: { ..model.editor, level, history: @list.empty() },
+  }
+}
+
+///|
+fn normalize_editor_level(level : Level) -> Level {
+  if is_builtin_level(level.id) {
+    { ..level, id: now_millis() }
+  } else {
+    level
+  }
+}
+
+///|
+fn find_custom_level(levels : Array[Level], level_id : Int) -> Level? {
+  match levels.search_by(level => level.id == level_id) {
+    Some(index) => Some(levels[index])
+    None => None
+  }
+}
+
+///|
+fn upsert_custom_level(levels : Array[Level], level : Level) -> Array[Level] {
+  let next = [level]
+  for existing in levels {
+    if existing.id != level.id {
+      next.push(existing)
+    }
+  }
+  next
+}
+
+///|
+fn delete_custom_level(levels : Array[Level], level_id : Int) -> Array[Level] {
+  levels.filter(level => level.id != level_id)
+}
+
+///|
+fn replay_export_name(model : AppModel) -> String {
+  "replay_level_\{model.gameModel.snapshot.levelId}.json"
+}
+
+///|
+fn level_export_name(level : Level) -> String {
+  "level_\{level.id}.json"
+}
+
+///|
+fn editor_from_live_board(model : AppModel) -> Level {
+  let snapshot = model.gameModel.snapshot
+  let base = current_or_editor_level(model)
+  let is_builtin = is_builtin_level(snapshot.levelId)
+  {
+    id: if is_builtin {
+      now_millis()
+    } else {
+      model.editor.level.id
+    },
+    name: if is_builtin {
+      "\{base.name} (Remix)"
+    } else {
+      model.editor.level.name
+    },
+    description: base.description,
+    width: snapshot.width,
+    height: snapshot.height,
+    playerStart: snapshot.player,
+    boxes: snapshot.boxes.copy(),
+    targets: snapshot_targets(snapshot),
+  }
+}
+
+///|
+fn editor_undo(model : AppModel) -> AppModel {
+  if model.editor.history.length() == 0 {
+    model
+  } else {
+    let prev = model.editor.history.unsafe_nth(0)
+    let rest = model.editor.history.drop(1)
+    { ..model, editor: { ..model.editor, level: prev, history: rest } }
+  }
+}
+
+///|
+#cfg(target="js")
+extern "js" fn initial_viewport_width() -> Int = "() => window.innerWidth"
+
+///|
+#cfg(target="js")
+extern "js" fn initial_viewport_height() -> Int = "() => window.innerHeight"
+
+///|
+fn initial_viewport() -> @common.Viewport {
+  { width: initial_viewport_width(), height: initial_viewport_height() }
+}
+
+///|
+#cfg(target="js")
+extern "js" fn now_millis() -> Int = "() => Date.now()"
+
+///|
+#cfg(target="js")
+extern "js" fn parse_int_or(text : String, fallback : Int) -> Int =
+  #| (text, fallback) => {
+  #|   const parsed = Number.parseInt(text, 10);
+  #|   return Number.isNaN(parsed) ? fallback : parsed;
+  #| }

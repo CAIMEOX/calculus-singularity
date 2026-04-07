@@ -88,6 +88,20 @@ fn snapshot_targets(snapshot : Snapshot) -> Array[Target] {
 }
 
 ///|
+fn project_level(level : Level) -> BoardProjection {
+  {
+    levelId: level.id,
+    width: level.width,
+    height: level.height,
+    player: level.playerStart,
+    boxes: level.boxes,
+    targets: level.targets,
+    moveCount: 0,
+    isSolved: false,
+  }
+}
+
+///|
 pub fn project_board(model : GameModel) -> BoardProjection {
   let snapshot = model.snapshot
   {
@@ -143,7 +157,10 @@ pub fn board_projection_is_solved(proj : BoardProjection) -> Bool {
 }
 
 ///|
-pub fn project_replay(model : GameModel, history_index : Int) -> ReplayProjection {
+pub fn project_replay(
+  model : GameModel,
+  history_index : Int,
+) -> ReplayProjection {
   let live_level_id = model.snapshot.levelId
   let live_move_count = model.snapshot.moveCount
   let live_is_solved = model.snapshot.isSolved
@@ -158,7 +175,11 @@ pub fn project_replay(model : GameModel, history_index : Int) -> ReplayProjectio
     liveMoveCount: live_move_count,
     liveIsSolved: live_is_solved,
     displayModel: display_model,
-    displayMoveCount: if is_history_view { history_index } else { live_move_count },
+    displayMoveCount: if is_history_view {
+      history_index
+    } else {
+      live_move_count
+    },
     isHistoryView: is_history_view,
   }
 }
@@ -196,9 +217,11 @@ pub fn replay_projection_is_history_view(proj : ReplayProjection) -> Bool {
 ///|
 fn backup_term_positions(backup : Backup) -> Array[Position] {
   backup.model.boxes
-  .filter(box => match box.kind {
-    Wall => false
-    _ => true
+  .filter(box => {
+    match box.kind {
+      Wall => false
+      _ => true
+    }
   })
   .map(box => box.position)
 }
@@ -245,7 +268,9 @@ pub fn backup_projection_move_count(proj : BackupProjection) -> Int {
 }
 
 ///|
-pub fn backup_projection_term_positions(proj : BackupProjection) -> Array[Position] {
+pub fn backup_projection_term_positions(
+  proj : BackupProjection,
+) -> Array[Position] {
   proj.termPositions
 }
 

@@ -1,7 +1,10 @@
 ## Run Locally
 
 1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+   `pnpm install`
+2. Start the Vite dev server:
+   `pnpm dev`
+3. Open the app in the browser:
+   `http://localhost:3000/` or the next free port Vite prints
+
+The frontend now runs directly from the MoonBit + Rabbita build under `logic/`.

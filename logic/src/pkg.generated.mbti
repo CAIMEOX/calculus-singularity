@@ -1,0 +1,279 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "username/temp_moon/src"
+
+import {
+  "moonbit-community/rabbita/cmd",
+  "moonbitlang/core/json",
+  "moonbitlang/core/list",
+}
+
+// Values
+pub fn apply_replay(Level, Array[Direction]) -> GameModel
+
+pub fn backup_boxes(Backup) -> Array[Box]
+
+pub fn backup_height(Backup) -> Int
+
+pub fn backup_move_count(Backup) -> Int
+
+pub fn backup_player(Backup) -> Position
+
+pub fn backup_projection_height(BackupProjection) -> Int
+
+pub fn backup_projection_move_count(BackupProjection) -> Int
+
+pub fn backup_projection_player(BackupProjection) -> Position
+
+pub fn backup_projection_term_positions(BackupProjection) -> Array[Position]
+
+pub fn backup_projection_timestamp(BackupProjection) -> Int
+
+pub fn backup_projection_width(BackupProjection) -> Int
+
+pub fn backup_timestamp(Backup) -> Int
+
+pub fn backup_width(Backup) -> Int
+
+pub fn board_projection_boxes(BoardProjection) -> Array[Box]
+
+pub fn board_projection_height(BoardProjection) -> Int
+
+pub fn board_projection_is_solved(BoardProjection) -> Bool
+
+pub fn board_projection_level_id(BoardProjection) -> Int
+
+pub fn board_projection_move_count(BoardProjection) -> Int
+
+pub fn board_projection_player(BoardProjection) -> Position
+
+pub fn board_projection_targets(BoardProjection) -> Array[Target]
+
+pub fn board_projection_width(BoardProjection) -> Int
+
+pub fn compose_kinds(Kind, Kind) -> Kind?
+
+pub fn create_backup(GameModel, Int) -> GameModel
+
+pub fn dispatch(GameModel, ((GameModel) -> GameModel) -> Unit, String) -> Direction?
+
+pub fn download_text(String, String, mime? : String) -> @cmd.Cmd
+
+pub fn get_levels() -> Array[Level]
+
+pub fn index_history(GameModel, Int) -> GameModel
+
+pub fn jump_to_history(GameModel, Int) -> GameModel
+
+pub fn key_action_close_backups() -> Int
+
+pub fn key_action_none() -> Int
+
+pub fn key_action_open_backups() -> Int
+
+pub fn key_action_open_menu() -> Int
+
+pub fn key_action_reset() -> Int
+
+pub fn key_action_undo() -> Int
+
+pub fn key_control_action(String, Bool, Bool, Bool, Bool) -> Int
+
+pub fn key_to_direction(String) -> Direction?
+
+pub fn kind_inner(Kind) -> Kind
+
+pub fn kind_left(Kind) -> Kind
+
+pub fn kind_name(Kind) -> String
+
+pub fn kind_right(Kind) -> Kind
+
+pub fn kind_to_string(Kind) -> String
+
+pub fn kind_to_tag(Kind) -> String
+
+pub fn list_to_array(@list.List[Direction]) -> Array[Direction]
+
+pub fn load_level(String) -> Level?
+
+pub fn load_replay(String) -> ReplayData?
+
+pub fn mk_X() -> Dim
+
+pub fn mk_Y() -> Dim
+
+pub fn mk_and(Kind, Kind) -> Kind
+
+pub fn mk_atom(String) -> Kind
+
+pub fn mk_implication(Kind, Kind) -> Kind
+
+pub fn mk_neg(Kind) -> Kind
+
+pub fn mk_pi1() -> Kind
+
+pub fn mk_pi2() -> Kind
+
+pub fn mk_wall() -> Kind
+
+pub fn model_backup_count(GameModel) -> Int
+
+pub fn model_boxes(GameModel) -> Array[Box]
+
+pub fn model_has_undo(GameModel) -> Bool
+
+pub fn model_height(GameModel) -> Int
+
+pub fn model_input_history(GameModel) -> Array[Direction]
+
+pub fn model_is_solved(GameModel) -> Bool
+
+pub fn model_level_id(GameModel) -> Int
+
+pub fn model_move_count(GameModel) -> Int
+
+pub fn model_player(GameModel) -> Position
+
+pub fn model_targets(GameModel) -> Array[Target]
+
+pub fn model_width(GameModel) -> Int
+
+pub fn mount_app(String) -> Unit
+
+pub fn pick_text_file(loaded~ : (String) -> @cmd.Cmd, failed? : (String) -> @cmd.Cmd) -> @cmd.Cmd
+
+pub fn project_backups(GameModel) -> Array[BackupProjection]
+
+pub fn project_board(GameModel) -> BoardProjection
+
+pub fn project_replay(GameModel, Int) -> ReplayProjection
+
+pub fn replay_projection_display_model(ReplayProjection) -> GameModel
+
+pub fn replay_projection_display_move_count(ReplayProjection) -> Int
+
+pub fn replay_projection_is_history_view(ReplayProjection) -> Bool
+
+pub fn replay_projection_live_is_solved(ReplayProjection) -> Bool
+
+pub fn replay_projection_live_level_id(ReplayProjection) -> Int
+
+pub fn replay_projection_live_move_count(ReplayProjection) -> Int
+
+pub fn reset_level(Level) -> GameModel
+
+pub fn restore_backup(GameModel, Int) -> GameModel
+
+pub fn rev_backup(GameModel) -> Array[Backup]
+
+pub fn save_level(Level) -> String
+
+pub fn save_replay(Int, Int, Array[Direction]) -> String
+
+pub fn undo(GameModel) -> GameModel
+
+pub fn update_model(GameModel, Direction) -> GameModel
+
+// Errors
+
+// Types and methods
+type Backup
+pub impl Eq for Backup
+
+pub struct BackupProjection {
+  timestamp : Int
+  width : Int
+  height : Int
+  player : Position
+  moveCount : Int
+  termPositions : Array[Position]
+}
+
+pub struct BoardProjection {
+  levelId : Int
+  width : Int
+  height : Int
+  player : Position
+  boxes : Array[Box]
+  targets : Array[Target]
+  moveCount : Int
+  isSolved : Bool
+}
+
+type Box
+pub impl Eq for Box
+pub impl ToJson for Box
+pub impl @json.FromJson for Box
+
+type Dim
+pub impl Eq for Dim
+
+type Direction
+pub impl Eq for Direction
+pub impl ToJson for Direction
+pub impl @json.FromJson for Direction
+
+type GameModel
+
+pub(all) enum Kind {
+  Wall
+  Atom(String)
+  Implication(Kind, Kind)
+  And(Kind, Kind)
+  Neg(Kind)
+  Pi1
+  Pi2
+}
+pub impl Eq for Kind
+pub impl ToJson for Kind
+pub impl @json.FromJson for Kind
+
+type Level
+pub fn Level::delete_grid(Self, Dim) -> Self
+pub fn Level::insert_grid(Self, Dim, Int) -> Self
+pub fn Level::new_level() -> Self
+pub fn Level::resize_level(Self, Dim, Int) -> Self
+pub fn Level::update_cell(Self, Position, Tool, Kind) -> Self
+pub impl Eq for Level
+pub impl ToJson for Level
+pub impl @json.FromJson for Level
+
+type Position
+pub impl Eq for Position
+pub impl ToJson for Position
+pub impl @json.FromJson for Position
+
+type ReplayData
+pub impl ToJson for ReplayData
+pub impl @json.FromJson for ReplayData
+
+pub struct ReplayProjection {
+  liveLevelId : Int
+  liveMoveCount : Int
+  liveIsSolved : Bool
+  displayModel : GameModel
+  displayMoveCount : Int
+  isHistoryView : Bool
+}
+
+type Snapshot
+pub impl Eq for Snapshot
+
+type Target
+pub impl Eq for Target
+pub impl ToJson for Target
+pub impl @json.FromJson for Target
+
+pub(all) enum Tool {
+  WallTool
+  Player
+  Target
+  Box
+  Eraser
+}
+pub impl Eq for Tool
+
+// Type aliases
+
+// Traits
+

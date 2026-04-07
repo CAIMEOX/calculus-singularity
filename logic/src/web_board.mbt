@@ -1,0 +1,670 @@
+///|
+let empty_children : Array[@html.Html] = []
+
+///|
+priv struct BoardLookup {
+  boxesByCell : Array[Int]
+  targetsByCell : Array[Int]
+}
+
+///|
+fn kind_badge(kind : Kind, compact? : Bool = false) -> @html.Html {
+  let tag = kind_to_tag(kind)
+  let label = if compact {
+    match kind {
+      Wall => " "
+      Atom(name) => name
+      Implication(_, _) => "->"
+      And(_, _) => "&"
+      Neg(_) => "~"
+      Pi1 => "pi1"
+      Pi2 => "pi2"
+    }
+  } else {
+    kind_to_string(kind)
+  }
+  let tone = match tag {
+    "Wall" =>
+      "inline-flex items-center justify-center border border-stone-900 px-2 py-1 text-xs font-semibold bg-stone-900 text-stone-100"
+    "Atom" =>
+      "inline-flex items-center justify-center border border-blue-200 px-2 py-1 text-xs font-semibold bg-blue-100 text-blue-800"
+    "Implication" =>
+      "inline-flex items-center justify-center border border-amber-200 px-2 py-1 text-xs font-semibold bg-amber-100 text-amber-900"
+    "And" =>
+      "inline-flex items-center justify-center border border-emerald-200 px-2 py-1 text-xs font-semibold bg-emerald-100 text-emerald-900"
+    "Neg" =>
+      "inline-flex items-center justify-center border border-rose-200 px-2 py-1 text-xs font-semibold bg-rose-100 text-rose-900"
+    "Pi1" | "Pi2" =>
+      "inline-flex items-center justify-center border border-violet-200 px-2 py-1 text-xs font-semibold bg-violet-100 text-violet-900"
+    _ =>
+      "inline-flex items-center justify-center border border-stone-200 px-2 py-1 text-xs font-semibold bg-stone-100 text-stone-800"
+  }
+  @html.span(class=tone, label)
+}
+
+///|
+fn notice_view(
+  model : AppModel,
+) -> @html.Html {
+  match model.notice {
+    None => @html.nothing
+    Some(notice) => {
+      let shell_class = match notice.tone {
+        Success =>
+          "pointer-events-none fixed right-4 top-4 z-50 w-[min(26rem,calc(100vw-2rem))] border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 shadow-lg shadow-emerald-900/10"
+        Error =>
+          "pointer-events-none fixed right-4 top-4 z-50 w-[min(26rem,calc(100vw-2rem))] border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 shadow-lg shadow-rose-900/10"
+      }
+      @html.div(
+        class=shell_class,
+        @html.p(class="leading-6", notice.text),
+      )
+    }
+  }
+}
+
+///|
+fn board_cell_index(width : Int, pos : Position) -> Int {
+  pos.y * width + pos.x
+}
+
+///|
+fn build_board_lookup(board : BoardProjection) -> BoardLookup {
+  let cell_count = board.width * board.height
+  let boxes_by_cell = Array::make(cell_count, -1)
+  let targets_by_cell = Array::make(cell_count, -1)
+  board.boxes.eachi((index, box) => {
+    boxes_by_cell.set(board_cell_index(board.width, box.position), index)
+  })
+  board.targets.eachi((index, target) => {
+    targets_by_cell.set(board_cell_index(board.width, target.position), index)
+  })
+  { boxesByCell: boxes_by_cell, targetsByCell: targets_by_cell }
+}
+
+///|
+fn find_box_at(
+  board : BoardProjection,
+  lookup : BoardLookup,
+  pos : Position,
+) -> Box? {
+  let index = lookup.boxesByCell[board_cell_index(board.width, pos)]
+  if index >= 0 {
+    Some(board.boxes[index])
+  } else {
+    None
+  }
+}
+
+///|
+fn find_target_at(
+  board : BoardProjection,
+  lookup : BoardLookup,
+  pos : Position,
+) -> Target? {
+  let index = lookup.targetsByCell[board_cell_index(board.width, pos)]
+  if index >= 0 {
+    Some(board.targets[index])
+  } else {
+    None
+  }
+}
+
+///|
+fn cell_floor_class(target : Target?) -> String {
+  match target {
+    Some(_) => "board-cell board-target"
+    None => "board-cell board-floor"
+  }
+}
+
+///|
+fn board_grid_view(
+  board : BoardProjection,
+  hovered_box_id : String?,
+  dispatch : @rabbita.Dispatch[AppMsg],
+  fit? : BoardFit? = None,
+) -> @html.Html {
+  let lookup = build_board_lookup(board)
+  let cells : Array[@html.Html] = []
+  for y in 0..<board.height {
+    for x in 0..<board.width {
+      let pos = { x, y }
+      let target = find_target_at(board, lookup, pos)
+      let box = find_box_at(board, lookup, pos)
+      let is_player = board.player == pos
+      let is_wall = match box {
+        Some(b) => kind_to_tag(b.kind) == "Wall"
+        None => false
+      }
+      let is_hovered = match (box, hovered_box_id) {
+        (Some(b), Some(id)) => b.id == id
+        _ => false
+      }
+      let attrs = match box {
+        Some(b) if !is_wall =>
+          @html.Attrs::build()
+          .on_mouseenter(_ => dispatch(SetHoveredBox(Some(b.id))))
+          .on_mouseleave(_ => dispatch(SetHoveredBox(None)))
+        _ => @html.Attrs::build()
+      }
+      let cell_children : Array[@html.Html] = []
+      match target {
+        Some(t) if box is None && !is_player =>
+          match t.requiredKind {
+            Some(kind) =>
+              cell_children.push(
+                @html.div(
+                  class="pointer-events-none opacity-60",
+                  kind_badge(kind, compact=true),
+                ),
+              )
+            None =>
+              cell_children.push(
+                @html.span(
+                  class="pointer-events-none text-xs font-bold uppercase tracking-[0.18em] opacity-40",
+                  "goal",
+                ),
+              )
+          }
+        _ => ()
+      }
+      match box {
+        Some(b) => {
+          let box_class = if is_wall {
+            "board-wall"
+          } else if is_hovered {
+            "board-crate board-crate--hover"
+          } else {
+            "board-crate"
+          }
+          cell_children.push(
+            @html.div(class=box_class, kind_badge(b.kind, compact=true)),
+          )
+        }
+        None => ()
+      }
+      if is_player {
+        cell_children.push(@html.div(class="player-marker text-lg", "◆"))
+      }
+      cells.push(
+        @html.div(class=cell_floor_class(target), attrs~, cell_children),
+      )
+    }
+  }
+  let (grid_class, grid_style) = match fit {
+    Some(size) =>
+      (
+        "mx-auto grid gap-2",
+        [
+          "grid-template-columns: repeat(\{board.width}, minmax(0, 1fr));",
+          "grid-template-rows: repeat(\{board.height}, minmax(0, 1fr));",
+          "width: \{size.width}px;",
+          "height: \{size.height}px;",
+        ],
+      )
+    None =>
+      (
+        "mx-auto grid w-full max-w-[920px] xl:max-w-[960px] gap-2",
+        [
+          "grid-template-columns: repeat(\{board.width}, minmax(0, 1fr));",
+          "grid-template-rows: repeat(\{board.height}, minmax(0, 1fr));",
+          "aspect-ratio: \{board.width} / \{board.height};",
+        ],
+      )
+  }
+  @html.div(class="game-grid-frame p-4 md:p-6", [
+    @html.div(class=grid_class, style=grid_style, cells),
+  ])
+}
+
+///|
+fn board_sidebar_terms(
+  board : BoardProjection,
+  hovered_box_id : String?,
+) -> @html.Html {
+  let term_rows = board.boxes
+    .filter(box => kind_to_tag(box.kind) != "Wall")
+    .map(box => {
+      let row_class = if hovered_box_id is Some(id) && id == box.id {
+        "border border-blue-300/70 bg-blue-50/90 px-4 py-3 dark:border-blue-500/40 dark:bg-blue-950/30"
+      } else {
+        "border border-stone-200/80 bg-white/75 px-4 py-3 dark:border-stone-800 dark:bg-stone-950/50"
+      }
+      @html.div(
+        class=row_class,
+        @html.p(
+          class="text-sm font-medium text-stone-900 dark:text-stone-100",
+          kind_to_string(box.kind),
+        ),
+      )
+    })
+  if term_rows.length() == 0 {
+    @html.div(
+      class="border border-dashed border-stone-300/80 px-4 py-5 text-sm text-stone-500 dark:border-stone-700",
+      "No terms in context.",
+    )
+  } else {
+    @html.div(class="space-y-2", term_rows)
+  }
+}
+
+///|
+fn board_sidebar_goals(board : BoardProjection) -> @html.Html {
+  if board.isSolved {
+    @html.div(
+      class="border border-emerald-300/80 bg-emerald-50/90 px-4 py-4 text-sm font-semibold text-emerald-800",
+      "Proof complete.",
+    )
+  } else {
+    @html.div(
+      class="space-y-2",
+      board.targets.map(target => {
+        let goal_text = match target.requiredKind {
+          Some(kind) => kind_to_string(kind)
+          None => "Any term"
+        }
+        @html.div(
+          class="border border-stone-200/80 bg-white/75 px-4 py-3 text-sm text-stone-800 dark:border-stone-800 dark:bg-stone-950/50 dark:text-stone-100",
+          goal_text,
+        )
+      }),
+    )
+  }
+}
+
+///|
+fn editor_tool_label(tool : Tool) -> String {
+  match tool {
+    WallTool => "Wall"
+    Player => "Player"
+    Target => "Target"
+    Box => "Box"
+    Eraser => "Eraser"
+  }
+}
+
+///|
+fn editor_tool_button(
+  dispatch : @rabbita.Dispatch[AppMsg],
+  tool : Tool,
+  current : Tool,
+  label : String,
+  tone : String,
+) -> @html.Html {
+  let class_name = if tool == current {
+    "rounded-xl px-3 py-3 text-xs font-bold uppercase tracking-[0.2em] text-white shadow-sm \{tone}"
+  } else {
+    "rounded-xl border border-stone-200 bg-white px-3 py-3 text-xs font-semibold uppercase tracking-[0.2em] text-stone-600 transition hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300"
+  }
+  @html.button(class=class_name, on_click=dispatch(EditorSetTool(tool)), label)
+}
+
+///|
+fn editor_grid_button(
+  dispatch : @rabbita.Dispatch[AppMsg],
+  msg : AppMsg,
+  label : String,
+) -> @html.Html {
+  @html.button(
+    class="rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-stone-700 transition hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200",
+    on_click=dispatch(msg),
+    label,
+  )
+}
+
+///|
+fn editor_grid_view(
+  editor : EditorModel,
+  dispatch : @rabbita.Dispatch[AppMsg],
+) -> @html.Html {
+  let board = project_level(editor.level)
+  let lookup = build_board_lookup(board)
+  let cells : Array[@html.Html] = []
+  for y in 0..<board.height {
+    for x in 0..<board.width {
+      let pos = { x, y }
+      let target = find_target_at(board, lookup, pos)
+      let box = find_box_at(board, lookup, pos)
+      let is_player = board.player == pos
+      let is_wall = match box {
+        Some(b) => kind_to_tag(b.kind) == "Wall"
+        None => false
+      }
+      let cell_children : Array[@html.Html] = []
+      match target {
+        Some(t) if box is None && !is_player =>
+          match t.requiredKind {
+            Some(kind) =>
+              cell_children.push(
+                @html.div(
+                  class="pointer-events-none opacity-60",
+                  kind_badge(kind, compact=true),
+                ),
+              )
+            None => ()
+          }
+        _ => ()
+      }
+      match box {
+        Some(b) => {
+          let box_class = if is_wall { "board-wall" } else { "board-crate" }
+          cell_children.push(
+            @html.div(class=box_class, kind_badge(b.kind, compact=true)),
+          )
+        }
+        None => ()
+      }
+      if is_player {
+        cell_children.push(@html.div(class="player-marker text-lg", "◆"))
+      }
+      let attrs = @html.Attrs::build().on_click(_ => {
+        dispatch(EditorApplyCell(pos))
+      })
+      let class_name = "cursor-pointer hover:-translate-y-[1px] hover:ring-2 hover:ring-blue-300 " +
+        cell_floor_class(target)
+      cells.push(@html.div(class=class_name, attrs~, cell_children))
+    }
+  }
+  @html.div(class="game-grid-frame p-4 md:p-6", [
+    @html.div(
+      class="mx-auto grid w-full max-w-[920px] gap-2",
+      style=[
+        "grid-template-columns: repeat(\{board.width}, minmax(0, 1fr));",
+        "grid-template-rows: repeat(\{board.height}, minmax(0, 1fr));",
+        "aspect-ratio: \{board.width} / \{board.height};",
+      ],
+      cells,
+    ),
+  ])
+}
+
+///|
+fn editor_sidebar(
+  model : AppModel,
+  dispatch : @rabbita.Dispatch[AppMsg],
+) -> @html.Html {
+  let editor = model.editor
+  let level = editor.level
+  let kind = selected_kind(editor)
+  @html.div(class="w-full space-y-6 lg:max-w-sm", [
+    @html.div(
+      class="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm dark:border-stone-800 dark:bg-stone-900",
+      [
+        @html.p(
+          class="mb-3 text-xs uppercase tracking-[0.28em] text-stone-500",
+          "Level Info",
+        ),
+        @html.div(class="space-y-3", [
+          @html.div(class="space-y-1", [
+            @html.label(
+              class="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500",
+              "Name",
+            ),
+            @html.input(
+              class="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 outline-none transition focus:border-blue-400 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100",
+              value=level.name,
+              on_input=dispatch.map(value => EditorSetName(value)),
+              empty_children,
+            ),
+          ]),
+          @html.div(class="space-y-1", [
+            @html.label(
+              class="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500",
+              "Description",
+            ),
+            @html.textarea(
+              class="h-24 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 outline-none transition focus:border-blue-400 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100",
+              value=level.description,
+              on_input=dispatch.map(value => EditorSetDescription(value)),
+              empty_children,
+            ),
+          ]),
+        ]),
+      ],
+    ),
+    @html.div(
+      class="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm dark:border-stone-800 dark:bg-stone-900",
+      [
+        @html.p(
+          class="mb-3 text-xs uppercase tracking-[0.28em] text-stone-500",
+          "Grid & Player",
+        ),
+        @html.div(class="grid grid-cols-2 gap-3", [
+          @html.div(class="space-y-1", [
+            @html.label(
+              class="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500",
+              "Width",
+            ),
+            @html.input(
+              class="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-center text-sm text-stone-900 outline-none transition focus:border-blue-400 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100",
+              value="\{level.width}",
+              on_change=dispatch.map(value => EditorResize(mk_X(), value)),
+              empty_children,
+            ),
+          ]),
+          @html.div(class="space-y-1", [
+            @html.label(
+              class="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500",
+              "Height",
+            ),
+            @html.input(
+              class="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-center text-sm text-stone-900 outline-none transition focus:border-blue-400 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100",
+              value="\{level.height}",
+              on_change=dispatch.map(value => EditorResize(mk_Y(), value)),
+              empty_children,
+            ),
+          ]),
+        ]),
+        @html.div(class="mt-4 space-y-2", [
+          @html.p(
+            class="text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-500",
+            "Insert At Player",
+          ),
+          @html.div(class="grid grid-cols-2 gap-2", [
+            editor_grid_button(dispatch, EditorInsert(mk_Y(), 0), "Row Above"),
+            editor_grid_button(dispatch, EditorInsert(mk_Y(), 1), "Row Below"),
+            editor_grid_button(dispatch, EditorInsert(mk_X(), 0), "Col Left"),
+            editor_grid_button(dispatch, EditorInsert(mk_X(), 1), "Col Right"),
+          ]),
+        ]),
+        @html.div(class="mt-4 space-y-2", [
+          @html.p(
+            class="text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-500",
+            "Delete At Player",
+          ),
+          @html.div(class="grid grid-cols-2 gap-2", [
+            editor_grid_button(dispatch, EditorDelete(mk_Y()), "Delete Row"),
+            editor_grid_button(dispatch, EditorDelete(mk_X()), "Delete Col"),
+          ]),
+        ]),
+      ],
+    ),
+    @html.div(
+      class="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm dark:border-stone-800 dark:bg-stone-900",
+      [
+        @html.div(class="mb-3 flex items-center justify-between gap-3", [
+          @html.p(
+            class="text-xs uppercase tracking-[0.28em] text-stone-500",
+            "Tool",
+          ),
+          @html.span(
+            class="text-xs font-semibold text-stone-500",
+            editor_tool_label(editor.tool),
+          ),
+        ]),
+        @html.div(class="grid grid-cols-2 gap-2 xl:grid-cols-3", [
+          editor_tool_button(
+            dispatch,
+            WallTool,
+            editor.tool,
+            "Wall",
+            "bg-stone-900",
+          ),
+          editor_tool_button(
+            dispatch,
+            Player,
+            editor.tool,
+            "Player",
+            "bg-blue-600",
+          ),
+          editor_tool_button(
+            dispatch,
+            Target,
+            editor.tool,
+            "Target",
+            "bg-emerald-600",
+          ),
+          editor_tool_button(dispatch, Box, editor.tool, "Box", "bg-amber-600"),
+          editor_tool_button(
+            dispatch,
+            Eraser,
+            editor.tool,
+            "Eraser",
+            "bg-rose-600",
+          ),
+        ]),
+      ],
+    ),
+    @html.div(
+      class="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm dark:border-stone-800 dark:bg-stone-900",
+      [
+        @html.p(
+          class="mb-3 text-xs uppercase tracking-[0.28em] text-stone-500",
+          "Box Config",
+        ),
+        @html.select(
+          class="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 outline-none transition focus:border-amber-400 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100",
+          on_change=dispatch.map(value => EditorSetBuilder(value)),
+          [
+            @html.option(
+              value="atom",
+              selected=editor.builder == AtomBuilder,
+              "Atom",
+            ),
+            @html.option(
+              value="pi1",
+              selected=editor.builder == Pi1Builder,
+              "Pi1",
+            ),
+            @html.option(
+              value="pi2",
+              selected=editor.builder == Pi2Builder,
+              "Pi2",
+            ),
+            @html.option(
+              value="and",
+              selected=editor.builder == AndBuilder,
+              "And (A, B)",
+            ),
+            @html.option(
+              value="impl",
+              selected=editor.builder == ImplBuilder,
+              "Imp (P, Q)",
+            ),
+            @html.option(
+              value="neg",
+              selected=editor.builder == NegBuilder,
+              "Neg (A)",
+            ),
+          ],
+        ),
+        if editor.builder == AtomBuilder {
+          @html.div(class="mt-3 space-y-1", [
+            @html.label(
+              class="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500",
+              "Atom Name",
+            ),
+            @html.input(
+              class="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-center text-sm font-semibold uppercase text-stone-900 outline-none transition focus:border-amber-400 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100",
+              value=editor.atomName,
+              maxlength=2,
+              on_input=dispatch.map(value => EditorSetAtomName(value)),
+              empty_children,
+            ),
+          ])
+        } else {
+          @html.nothing
+        },
+        @html.div(
+          class="mt-4 rounded-2xl border border-stone-200 bg-stone-50 p-4 dark:border-stone-700 dark:bg-stone-800",
+          [
+            @html.p(
+              class="mb-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-500",
+              "Selected Kind",
+            ),
+            kind_badge(kind),
+            @html.p(
+              class="mt-3 text-xs leading-6 text-stone-500",
+              "Targets and boxes use the selected kind. Walls ignore this config.",
+            ),
+          ],
+        ),
+      ],
+    ),
+  ])
+}
+
+///|
+fn backup_overlay(
+  model : AppModel,
+  dispatch : @rabbita.Dispatch[AppMsg],
+) -> @html.Html {
+  guard model.showBackups else { return @html.nothing }
+  let backups = project_backups(model.gameModel)
+  @html.div(
+    class="fixed inset-0 z-40 flex items-center justify-center bg-stone-950/60 px-4",
+    [
+      @html.div(
+        class="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl dark:bg-stone-900",
+        [
+          @html.div(class="mb-4 flex items-center justify-between", [
+            @html.p(
+              class="text-lg font-semibold text-stone-900 dark:text-stone-100",
+              "Backups",
+            ),
+            @html.button(
+              class="rounded-lg border border-stone-200 px-3 py-2 text-sm dark:border-stone-700",
+              on_click=dispatch(CloseBackups),
+              "Close",
+            ),
+          ]),
+          if backups.length() == 0 {
+            @html.div(
+              class="rounded-xl border border-dashed border-stone-300 px-4 py-6 text-sm text-stone-500",
+              "No backups available.",
+            )
+          } else {
+            @html.div(
+              class="space-y-3",
+              backups.map(backup => {
+                @html.div(
+                  class="rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 dark:border-stone-800 dark:bg-stone-950",
+                  [
+                    @html.div(class="flex items-center justify-between gap-3", [
+                      @html.div(class="space-y-1", [
+                        @html.p(
+                          class="text-sm font-semibold text-stone-900 dark:text-stone-100",
+                          "Backup #\{backup.timestamp}",
+                        ),
+                        @html.p(
+                          class="text-xs text-stone-500",
+                          "Moves: \{backup.moveCount} | Size: \{backup.width}x\{backup.height}",
+                        ),
+                      ]),
+                      @html.button(
+                        class="rounded-lg bg-stone-900 px-3 py-2 text-sm font-semibold text-white dark:bg-stone-100 dark:text-stone-900",
+                        on_click=dispatch(RestoreBackup(backup.timestamp)),
+                        "Restore",
+                      ),
+                    ]),
+                  ],
+                )
+              }),
+            )
+          },
+        ],
+      ),
+    ],
+  )
+}

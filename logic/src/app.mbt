@@ -1,11 +1,4 @@
 ///|
-enum ViewMode {
-  Menu
-  Play
-  Edit
-} derive(Show, Eq)
-
-///|
 pub fn key_to_direction(key : String) -> Direction? {
   match key {
     "ArrowUp" | "w" | "W" => Some(Up)
@@ -106,6 +99,30 @@ fn apply_replay_inner(
 ///|
 pub fn apply_replay(level : Level, moves : Array[Direction]) -> GameModel {
   apply_replay_inner(reset_level(level), moves, 0)
+}
+
+///|
+struct ReplayData {
+  levelId : Int
+  timestamp : Int
+  moves : Array[Direction]
+} derive(ToJson, @json.FromJson)
+
+///|
+pub fn save_replay(
+  level_id : Int,
+  timestamp : Int,
+  moves : Array[Direction],
+) -> String {
+  let replay : ReplayData = { levelId: level_id, timestamp, moves }
+  replay.to_json().stringify()
+}
+
+///|
+pub fn load_replay(data : String) -> ReplayData? {
+  Some(@json.from_json(@json.parse(data))) catch {
+    _ => None
+  }
 }
 
 ///|

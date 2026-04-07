@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Singularity</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg-0: #f6efe5;
+        --bg-1: #ebe2d5;
+        --ink-0: #18120e;
+        --panel-bg: rgba(255, 250, 243, 0.78);
+        --panel-border: rgba(66, 46, 31, 0.12);
+        --panel-shadow: 0 24px 64px rgba(55, 37, 24, 0.14);
+        --stage-bg-top: rgba(255, 250, 243, 0.82);
+        --stage-bg-bottom: rgba(231, 223, 213, 0.94);
+        --frame-bg-top: rgba(35, 28, 24, 0.97);
+        --frame-bg-bottom: rgba(18, 15, 13, 0.97);
+        --target-glow: rgba(214, 137, 52, 0.18);
+        --target-border: rgba(198, 125, 45, 0.38);
+        --accent-soft: rgba(214, 128, 54, 0.18);
+        --sage-soft: rgba(92, 126, 117, 0.14);
+      }
+      .dark {
+        --bg-0: #100d0b;
+        --bg-1: #17120f;
+        --ink-0: #f5eee5;
+        --panel-bg: rgba(20, 17, 14, 0.8);
+        --panel-border: rgba(244, 234, 219, 0.08);
+        --panel-shadow: 0 30px 72px rgba(0, 0, 0, 0.4);
+        --stage-bg-top: rgba(28, 22, 19, 0.94);
+        --stage-bg-bottom: rgba(16, 14, 12, 0.98);
+        --frame-bg-top: rgba(18, 15, 13, 0.98);
+        --frame-bg-bottom: rgba(10, 8, 7, 0.98);
+        --target-glow: rgba(214, 153, 73, 0.12);
+        --target-border: rgba(214, 153, 73, 0.28);
+        --accent-soft: rgba(199, 122, 45, 0.14);
+        --sage-soft: rgba(80, 115, 105, 0.12);
+      }
+      html,
+      body {
+        min-height: 100%;
+      }
+      body {
+        font-family: "Space Grotesk", sans-serif;
+        color: var(--ink-0);
+        background:
+          radial-gradient(circle at 0% 0%, var(--accent-soft), transparent 28rem),
+          radial-gradient(circle at 100% 0%, var(--sage-soft), transparent 24rem),
+          linear-gradient(180deg, var(--bg-0) 0%, var(--bg-1) 100%);
+        background-attachment: fixed;
+      }
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        opacity: 0.55;
+        background-image:
+          linear-gradient(rgba(50, 36, 25, 0.03) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(50, 36, 25, 0.03) 1px, transparent 1px);
+        background-size: 40px 40px;
+        mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.6), transparent 70%);
+      }
+      #root {
+        min-height: 100vh;
+      }
+      .display-font {
+        font-family: "Fraunces", serif;
+      }
+      .mono-font,
+      .hud-label,
+      .hud-value {
+        font-family: "IBM Plex Mono", monospace;
+      }
+      .game-shell {
+        position: relative;
+        min-height: 100vh;
+        color: var(--ink-0);
+      }
+      .game-panel {
+        background: var(--panel-bg);
+        border: 1px solid var(--panel-border);
+        box-shadow: none;
+      }
+      .game-stage {
+        background: linear-gradient(180deg, var(--stage-bg-top) 0%, var(--stage-bg-bottom) 100%);
+        border: 1px solid var(--panel-border);
+        box-shadow: none;
+      }
+      .game-grid-frame {
+        background: linear-gradient(180deg, var(--frame-bg-top) 0%, var(--frame-bg-bottom) 100%);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        box-shadow: none;
+      }
+      .game-replay-rail {
+        background: rgba(255, 250, 243, 0.82);
+        border: 1px solid var(--panel-border);
+        box-shadow: none;
+      }
+      .dark .game-replay-rail {
+        background: rgba(23, 20, 17, 0.94);
+      }
+      .game-sidebar-card {
+        background: rgba(255, 252, 247, 0.84);
+        border: 1px solid var(--panel-border);
+        box-shadow: none;
+      }
+      .dark .game-sidebar-card {
+        background: rgba(24, 20, 17, 0.92);
+      }
+      .board-cell {
+        position: relative;
+        display: flex;
+        min-height: 0;
+        aspect-ratio: 1 / 1;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+      }
+      .board-floor {
+        background: linear-gradient(180deg, rgba(248, 244, 238, 0.92), rgba(227, 220, 211, 0.96));
+        border: 1px solid rgba(65, 49, 36, 0.08);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+      }
+      .dark .board-floor {
+        background: linear-gradient(180deg, rgba(31, 26, 22, 0.98), rgba(22, 18, 15, 0.98));
+        border-color: rgba(255, 255, 255, 0.06);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+      }
+      .board-target {
+        background:
+          linear-gradient(180deg, rgba(251, 246, 237, 0.94), rgba(240, 229, 214, 0.96)),
+          radial-gradient(circle at 50% 50%, var(--target-glow), transparent 70%);
+        border: 1px solid var(--target-border);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5), 0 0 0 1px rgba(202, 123, 45, 0.08);
+      }
+      .dark .board-target {
+        background:
+          linear-gradient(180deg, rgba(38, 31, 27, 0.96), rgba(25, 21, 18, 0.98)),
+          radial-gradient(circle at 50% 50%, var(--target-glow), transparent 70%);
+      }
+      .board-wall {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(180deg, rgba(30, 26, 23, 0.98), rgba(12, 10, 9, 0.98));
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        box-shadow: none;
+      }
+      .board-crate {
+        position: absolute;
+        inset: 0.35rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(180deg, rgba(255, 250, 240, 0.98), rgba(232, 223, 210, 0.98));
+        border: 1px solid rgba(83, 62, 44, 0.12);
+        box-shadow: none;
+        color: #1e1711;
+      }
+      .dark .board-crate {
+        background: linear-gradient(180deg, rgba(43, 36, 31, 0.98), rgba(30, 25, 21, 0.98));
+        border-color: rgba(255, 255, 255, 0.08);
+        color: #f7efe6;
+        box-shadow: none;
+      }
+      .board-crate--hover {
+        box-shadow: inset 0 0 0 2px rgba(75, 132, 255, 0.36);
+      }
+      .player-marker {
+        pointer-events: none;
+        position: absolute;
+        inset: 20%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(180deg, rgba(255, 232, 191, 0.96), rgba(235, 178, 86, 0.96));
+        color: #25170b;
+        font-weight: 800;
+        box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.45);
+      }
+      .dark .player-marker {
+        background: linear-gradient(180deg, rgba(255, 206, 123, 0.96), rgba(188, 122, 42, 0.92));
+        color: #120b06;
+        box-shadow: 0 0 0 2px rgba(19, 16, 14, 0.65);
+      }
+    </style>
+    <script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              stone: {
+                950: "#0c0a09",
+              },
+            },
+          },
+        },
+      };
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script
+      type="module"
+      src="/logic/_build/js/debug/build/cmd/main/main.js"
+    ></script>
+  </body>
+</html>
