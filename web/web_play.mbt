@@ -199,6 +199,7 @@ fn play_stage(
           model.hoveredBoxId,
           dispatch,
           fit=Some(play.layout.boardFit),
+          motion=model.boardMotion,
         ),
       ),
       @html.div(

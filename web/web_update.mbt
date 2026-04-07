@@ -146,252 +146,268 @@ fn import_level(
 }
 
 ///|
+fn finalize_update(
+  prev : AppModel,
+  result : (@rabbita.Cmd, AppModel),
+) -> (@rabbita.Cmd, AppModel) {
+  let (cmd, next) = result
+  (cmd, sync_board_motion(prev, next))
+}
+
+///|
 fn app_update(
   dispatch : @rabbita.Dispatch[AppMsg],
   msg : AppMsg,
   model : AppModel,
 ) -> (@rabbita.Cmd, AppModel) {
-  match msg {
-    SelectLevel(level_id) =>
-      match find_level(level_id) {
-        Some(level) =>
-          no_cmd(
-            clear_notice({
-              ..with_live_game(model, reset_level(level)),
-              viewMode: Play,
-              hoveredBoxId: None,
-              showBackups: false,
-            }),
-          )
-        None => no_cmd(model)
-      }
-    OpenMenu =>
-      no_cmd(
-        clear_notice({
-          ..model,
-          viewMode: Menu,
-          historyIndex: None,
-          isPlaying: false,
-          showBackups: false,
-        }),
-      )
-    OpenEditor => no_cmd(clear_notice({ ..model, viewMode: Edit }))
-    OpenEditorFromPlay =>
-      no_cmd(
-        set_editor_level(
-          { ..model, viewMode: Edit },
-          editor_from_live_board(model),
-        ),
-      )
-    ReturnFromEditor => no_cmd(clear_notice({ ..model, viewMode: Menu }))
-    ToggleDarkMode => no_cmd({ ..model, darkMode: !model.darkMode })
-    DismissNotice(notice_id) => no_cmd(dismiss_notice(model, notice_id))
-    SetHoveredBox(box_id) => no_cmd({ ..model, hoveredBoxId: box_id })
-    ViewportChanged(viewport) => no_cmd({ ..model, viewport, })
-    KeyDown(keyboard) => no_cmd(handle_keydown(model, keyboard))
-    CreateBackup =>
-      show_notice(
-        dispatch,
-        with_game(model, create_backup(model.gameModel, now_millis())),
-        Success,
-        "Backup created.",
-      )
-    RestoreBackup(timestamp) =>
-      no_cmd(
-        clear_notice({
-          ..with_live_game(model, restore_backup(model.gameModel, timestamp)),
-          showBackups: false,
-        }),
-      )
-    OpenBackups => no_cmd({ ..model, showBackups: true })
-    CloseBackups => no_cmd({ ..model, showBackups: false })
-    UndoMove =>
-      no_cmd(clear_notice(with_live_game(model, undo(model.gameModel))))
-    ResetLevelMsg =>
-      no_cmd(
-        clear_notice(with_live_game(model, reset_level(current_level(model)))),
-      )
-    ExportReplay => {
-      let replay = save_replay(
-        model_level_id(model.gameModel),
-        now_millis(),
-        model_input_history(model.gameModel),
-      )
-      show_notice(
-        dispatch,
-        model,
-        Success,
-        "Replay exported.",
-        extra_cmd=download_text(replay_export_name(model), replay),
-      )
-    }
-    ImportReplay =>
-      with_cmd(
-        clear_notice(model),
-        pick_text_file(loaded=text => dispatch(ReplayImportLoaded(text)), failed=err => {
-          dispatch(ReplayImportFailed(err))
-        }),
-      )
-    ReplayImportLoaded(text) => import_replay(dispatch, model, text)
-    ReplayImportFailed(err) =>
-      show_notice(dispatch, model, Error, "Replay import failed: \{err}")
-    ReplayToStart =>
-      if live_move_count(model) > 0 {
-        no_cmd({ ..model, historyIndex: Some(0), isPlaying: false })
-      } else {
-        no_cmd(model)
-      }
-    ReplaySeek(value) => no_cmd(replay_seek(model, value))
-    ReplayStepPrev => no_cmd(replay_step_prev(model))
-    ReplayStepNext => no_cmd(replay_step_next(model))
-    ReplayToLive => no_cmd({ ..model, historyIndex: None, isPlaying: false })
-    ToggleReplay =>
-      if live_move_count(model) == 0 {
-        no_cmd(model)
-      } else if model.isPlaying {
-        no_cmd({ ..model, isPlaying: false })
-      } else if model.historyIndex is None {
-        no_cmd({ ..model, historyIndex: Some(0), isPlaying: true })
-      } else {
-        no_cmd({ ..model, isPlaying: true })
-      }
-    ReplayTick => no_cmd(replay_tick(model))
-    RestoreHistory =>
-      match model.historyIndex {
-        Some(index) =>
-          no_cmd(
-            clear_notice(
-              with_live_game(model, jump_to_history(model.gameModel, index)),
-            ),
-          )
-        None => no_cmd(model)
-      }
-    EditorSetName(name) =>
-      no_cmd(apply_editor_change(model, level => { ..level, name, }))
-    EditorSetDescription(description) =>
-      no_cmd(apply_editor_change(model, level => { ..level, description, }))
-    EditorResize(dim, value) =>
-      no_cmd(
-        apply_editor_change(model, level => {
-          let fallback = dim.run(level.width, level.height)
-          Level::resize_level(level, dim, parse_int_or(value, fallback))
-        }),
-      )
-    EditorInsert(dim, offset) =>
-      no_cmd(
-        apply_editor_change(model, level => {
-          Level::insert_grid(level, dim, offset)
-        }),
-      )
-    EditorDelete(dim) =>
-      no_cmd(
-        apply_editor_change(model, level => Level::delete_grid(level, dim)),
-      )
-    EditorSetTool(tool) =>
-      no_cmd(clear_notice({ ..model, editor: { ..model.editor, tool, } }))
-    EditorSetBuilder(value) =>
-      no_cmd(
-        clear_notice({
-          ..model,
-          editor: { ..model.editor, builder: editor_builder_from_value(value) },
-        }),
-      )
-    EditorSetAtomName(atom_name) =>
-      no_cmd(
-        clear_notice({
-          ..model,
-          editor: { ..model.editor, atomName: atom_name },
-        }),
-      )
-    EditorApplyCell(pos) =>
-      no_cmd(
-        apply_editor_change(model, level => {
-          Level::update_cell(
-            level,
-            pos,
-            model.editor.tool,
-            selected_kind(model.editor),
-          )
-        }),
-      )
-    EditorUndo => no_cmd(clear_notice(editor_undo(model)))
-    EditorPlayLevel =>
-      no_cmd(
-        clear_notice({
-          ..with_live_game(model, reset_level(model.editor.level)),
-          viewMode: Play,
-          hoveredBoxId: None,
-          showBackups: false,
-        }),
-      )
-    SaveEditorLevel => {
-      let custom_levels = upsert_custom_level(
-        model.customLevels,
-        model.editor.level,
-      )
-      show_notice(
-        dispatch,
-        { ..model, customLevels: custom_levels },
-        Success,
-        "Saved to custom levels.",
-        extra_cmd=persist_saved_levels(custom_levels),
-      )
-    }
-    PlayCustomLevel(level_id) =>
-      match find_custom_level(model.customLevels, level_id) {
-        Some(level) => {
-          let next = set_editor_level(model, level)
-          no_cmd(
-            clear_notice({
-              ..with_live_game(next, reset_level(level)),
-              viewMode: Play,
-              hoveredBoxId: None,
-              showBackups: false,
-            }),
-          )
+  finalize_update(
+    model,
+    match msg {
+      SelectLevel(level_id) =>
+        match find_level(level_id) {
+          Some(level) =>
+            no_cmd(
+              clear_notice({
+                ..with_live_game(model, reset_level(level)),
+                viewMode: Play,
+                hoveredBoxId: None,
+                showBackups: false,
+              }),
+            )
+          None => no_cmd(model)
         }
-        None => show_notice(dispatch, model, Error, "Custom level not found.")
+      OpenMenu =>
+        no_cmd(
+          clear_notice({
+            ..model,
+            viewMode: Menu,
+            historyIndex: None,
+            isPlaying: false,
+            showBackups: false,
+          }),
+        )
+      OpenEditor => no_cmd(clear_notice({ ..model, viewMode: Edit }))
+      OpenEditorFromPlay =>
+        no_cmd(
+          set_editor_level(
+            { ..model, viewMode: Edit },
+            editor_from_live_board(model),
+          ),
+        )
+      ReturnFromEditor => no_cmd(clear_notice({ ..model, viewMode: Menu }))
+      ToggleDarkMode => no_cmd({ ..model, darkMode: !model.darkMode })
+      DismissNotice(notice_id) => no_cmd(dismiss_notice(model, notice_id))
+      SetHoveredBox(box_id) => no_cmd({ ..model, hoveredBoxId: box_id })
+      ViewportChanged(viewport) => no_cmd({ ..model, viewport, })
+      KeyDown(keyboard) => no_cmd(handle_keydown(model, keyboard))
+      CreateBackup =>
+        show_notice(
+          dispatch,
+          with_game(model, create_backup(model.gameModel, now_millis())),
+          Success,
+          "Backup created.",
+        )
+      RestoreBackup(timestamp) =>
+        no_cmd(
+          clear_notice({
+            ..with_live_game(model, restore_backup(model.gameModel, timestamp)),
+            showBackups: false,
+          }),
+        )
+      OpenBackups => no_cmd({ ..model, showBackups: true })
+      CloseBackups => no_cmd({ ..model, showBackups: false })
+      UndoMove =>
+        no_cmd(clear_notice(with_live_game(model, undo(model.gameModel))))
+      ResetLevelMsg =>
+        no_cmd(
+          clear_notice(with_live_game(model, reset_level(current_level(model)))),
+        )
+      ExportReplay => {
+        let replay = save_replay(
+          model_level_id(model.gameModel),
+          now_millis(),
+          model_input_history(model.gameModel),
+        )
+        show_notice(
+          dispatch,
+          model,
+          Success,
+          "Replay exported.",
+          extra_cmd=download_text(replay_export_name(model), replay),
+        )
       }
-    EditCustomLevel(level_id) =>
-      match find_custom_level(model.customLevels, level_id) {
-        Some(level) =>
-          no_cmd(
-            clear_notice(set_editor_level({ ..model, viewMode: Edit }, level)),
-          )
-        None => show_notice(dispatch, model, Error, "Custom level not found.")
+      ImportReplay =>
+        with_cmd(
+          clear_notice(model),
+          pick_text_file(loaded=text => dispatch(ReplayImportLoaded(text)), failed=err => {
+            dispatch(ReplayImportFailed(err))
+          }),
+        )
+      ReplayImportLoaded(text) => import_replay(dispatch, model, text)
+      ReplayImportFailed(err) =>
+        show_notice(dispatch, model, Error, "Replay import failed: \{err}")
+      ReplayToStart =>
+        if live_move_count(model) > 0 {
+          no_cmd({ ..model, historyIndex: Some(0), isPlaying: false })
+        } else {
+          no_cmd(model)
+        }
+      ReplaySeek(value) => no_cmd(replay_seek(model, value))
+      ReplayStepPrev => no_cmd(replay_step_prev(model))
+      ReplayStepNext => no_cmd(replay_step_next(model))
+      ReplayToLive => no_cmd({ ..model, historyIndex: None, isPlaying: false })
+      ToggleReplay =>
+        if live_move_count(model) == 0 {
+          no_cmd(model)
+        } else if model.isPlaying {
+          no_cmd({ ..model, isPlaying: false })
+        } else if model.historyIndex is None {
+          no_cmd({ ..model, historyIndex: Some(0), isPlaying: true })
+        } else {
+          no_cmd({ ..model, isPlaying: true })
+        }
+      ReplayTick => no_cmd(replay_tick(model))
+      AnimationFrame(timestamp) => no_cmd(step_board_motion(model, timestamp))
+      RestoreHistory =>
+        match model.historyIndex {
+          Some(index) =>
+            no_cmd(
+              clear_notice(
+                with_live_game(model, jump_to_history(model.gameModel, index)),
+              ),
+            )
+          None => no_cmd(model)
+        }
+      EditorSetName(name) =>
+        no_cmd(apply_editor_change(model, level => { ..level, name, }))
+      EditorSetDescription(description) =>
+        no_cmd(apply_editor_change(model, level => { ..level, description, }))
+      EditorResize(dim, value) =>
+        no_cmd(
+          apply_editor_change(model, level => {
+            let fallback = dim.run(level.width, level.height)
+            Level::resize_level(level, dim, parse_int_or(value, fallback))
+          }),
+        )
+      EditorInsert(dim, offset) =>
+        no_cmd(
+          apply_editor_change(model, level => {
+            Level::insert_grid(level, dim, offset)
+          }),
+        )
+      EditorDelete(dim) =>
+        no_cmd(
+          apply_editor_change(model, level => Level::delete_grid(level, dim)),
+        )
+      EditorSetTool(tool) =>
+        no_cmd(clear_notice({ ..model, editor: { ..model.editor, tool, } }))
+      EditorSetBuilder(value) =>
+        no_cmd(
+          clear_notice({
+            ..model,
+            editor: {
+              ..model.editor,
+              builder: editor_builder_from_value(value),
+            },
+          }),
+        )
+      EditorSetAtomName(atom_name) =>
+        no_cmd(
+          clear_notice({
+            ..model,
+            editor: { ..model.editor, atomName: atom_name },
+          }),
+        )
+      EditorApplyCell(pos) =>
+        no_cmd(
+          apply_editor_change(model, level => {
+            Level::update_cell(
+              level,
+              pos,
+              model.editor.tool,
+              selected_kind(model.editor),
+            )
+          }),
+        )
+      EditorUndo => no_cmd(clear_notice(editor_undo(model)))
+      EditorPlayLevel =>
+        no_cmd(
+          clear_notice({
+            ..with_live_game(model, reset_level(model.editor.level)),
+            viewMode: Play,
+            hoveredBoxId: None,
+            showBackups: false,
+          }),
+        )
+      SaveEditorLevel => {
+        let custom_levels = upsert_custom_level(
+          model.customLevels,
+          model.editor.level,
+        )
+        show_notice(
+          dispatch,
+          { ..model, customLevels: custom_levels },
+          Success,
+          "Saved to custom levels.",
+          extra_cmd=persist_saved_levels(custom_levels),
+        )
       }
-    DeleteCustomLevel(level_id) => {
-      let custom_levels = delete_custom_level(model.customLevels, level_id)
-      show_notice(
-        dispatch,
-        { ..model, customLevels: custom_levels },
-        Success,
-        "Custom level deleted.",
-        extra_cmd=persist_saved_levels(custom_levels),
-      )
-    }
-    EditorExportLevel =>
-      show_notice(
-        dispatch,
-        model,
-        Success,
-        "Level exported.",
-        extra_cmd=download_text(
-          level_export_name(model.editor.level),
-          save_level(model.editor.level),
-        ),
-      )
-    EditorImportLevel =>
-      with_cmd(
-        clear_notice(model),
-        pick_text_file(loaded=text => dispatch(EditorImportLoaded(text)), failed=err => {
-          dispatch(EditorImportFailed(err))
-        }),
-      )
-    EditorImportLoaded(text) => import_level(dispatch, model, text)
-    EditorImportFailed(err) =>
-      show_notice(dispatch, model, Error, "Level import failed: \{err}")
-  }
+      PlayCustomLevel(level_id) =>
+        match find_custom_level(model.customLevels, level_id) {
+          Some(level) => {
+            let next = set_editor_level(model, level)
+            no_cmd(
+              clear_notice({
+                ..with_live_game(next, reset_level(level)),
+                viewMode: Play,
+                hoveredBoxId: None,
+                showBackups: false,
+              }),
+            )
+          }
+          None => show_notice(dispatch, model, Error, "Custom level not found.")
+        }
+      EditCustomLevel(level_id) =>
+        match find_custom_level(model.customLevels, level_id) {
+          Some(level) =>
+            no_cmd(
+              clear_notice(set_editor_level({ ..model, viewMode: Edit }, level)),
+            )
+          None => show_notice(dispatch, model, Error, "Custom level not found.")
+        }
+      DeleteCustomLevel(level_id) => {
+        let custom_levels = delete_custom_level(model.customLevels, level_id)
+        show_notice(
+          dispatch,
+          { ..model, customLevels: custom_levels },
+          Success,
+          "Custom level deleted.",
+          extra_cmd=persist_saved_levels(custom_levels),
+        )
+      }
+      EditorExportLevel =>
+        show_notice(
+          dispatch,
+          model,
+          Success,
+          "Level exported.",
+          extra_cmd=download_text(
+            level_export_name(model.editor.level),
+            save_level(model.editor.level),
+          ),
+        )
+      EditorImportLevel =>
+        with_cmd(
+          clear_notice(model),
+          pick_text_file(loaded=text => dispatch(EditorImportLoaded(text)), failed=err => {
+            dispatch(EditorImportFailed(err))
+          }),
+        )
+      EditorImportLoaded(text) => import_level(dispatch, model, text)
+      EditorImportFailed(err) =>
+        show_notice(dispatch, model, Error, "Level import failed: \{err}")
+    },
+  )
 }
 
 ///|
@@ -407,6 +423,13 @@ fn app_subscriptions(
   }
   if model.isPlaying {
     subs.push(@sub.every(300, dispatch(ReplayTick)))
+  }
+  if model.boardMotion is Some(_) {
+    subs.push(
+      @sub.on_animation_frame(
+        dispatch.map(timestamp => AnimationFrame(timestamp)),
+      ),
+    )
   }
   @sub.batch(subs)
 }

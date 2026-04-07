@@ -214,15 +214,118 @@ fn cell_floor_class(target : Target?) -> String {
 }
 
 ///|
+fn board_entity_transform(piece : BoardRenderPiece) -> String {
+  "transform: translate(\{piece.translateX}%, \{piece.translateY}%) scale(\{piece.scaleX}, \{piece.scaleY});"
+}
+
+///|
+fn board_ghost_transform(ghost : BoardRenderGhost) -> String {
+  "transform: translate(\{ghost.translateX}%, \{ghost.translateY}%) scale(\{ghost.scaleX}, \{ghost.scaleY}); opacity: \{ghost.opacity};"
+}
+
+///|
+fn board_entity_slot_style(piece : BoardRenderPiece) -> Array[String] {
+  let z_index = if piece.isPlayer { 3 } else if piece.hovered { 2 } else { 1 }
+  [
+    "grid-column: \{piece.x + 1};",
+    "grid-row: \{piece.y + 1};",
+    "z-index: \{z_index};",
+  ]
+}
+
+///|
+fn board_ghost_slot_style(ghost : BoardRenderGhost) -> Array[String] {
+  ["grid-column: \{ghost.x + 1};", "grid-row: \{ghost.y + 1};", "z-index: 2;"]
+}
+
+///|
+fn board_entity_view(
+  piece : BoardRenderPiece,
+  dispatch : @rabbita.Dispatch[AppMsg],
+) -> @html.Html {
+  let motion_style = [board_entity_transform(piece)]
+  if piece.isPlayer {
+    @html.div(
+      class="board-entity-slot board-entity-slot--player",
+      style=board_entity_slot_style(piece),
+      [
+        @html.div(
+          class="player-marker board-entity-motion",
+          style=motion_style,
+          @html.span(class="player-symbol", "λ"),
+        ),
+      ],
+    )
+  } else {
+    let kind = match piece.kind {
+      Some(kind) => kind
+      None => Wall
+    }
+    let attrs = @html.Attrs::build()
+      .on_mouseenter(_ => dispatch(SetHoveredBox(Some(piece.id))))
+      .on_mouseleave(_ => dispatch(SetHoveredBox(None)))
+    @html.div(class="board-entity-slot", style=board_entity_slot_style(piece), [
+      @html.div(
+        class="\{crate_class(kind, piece.hovered)} board-entity-motion",
+        style=motion_style,
+        attrs~,
+        kind_badge(kind, compact=true),
+      ),
+    ])
+  }
+}
+
+///|
+fn board_ghost_view(ghost : BoardRenderGhost) -> @html.Html {
+  @html.div(
+    class="board-entity-slot board-entity-slot--ghost",
+    style=board_ghost_slot_style(ghost),
+    [
+      @html.div(
+        class="\{crate_class(ghost.kind, false)} board-entity-motion board-merge-ghost",
+        style=[board_ghost_transform(ghost)],
+        kind_badge(ghost.kind, compact=true),
+      ),
+    ],
+  )
+}
+
+///|
+fn board_entity_layer(
+  game : GameModel,
+  hovered_box_id : String?,
+  dispatch : @rabbita.Dispatch[AppMsg],
+  motion : BoardMotion?,
+  width : Int,
+  height : Int,
+) -> @html.Html {
+  let pieces : Map[String, @html.Html] = {}
+  for piece in board_render_pieces(game, hovered_box_id, motion) {
+    pieces[piece.id] = board_entity_view(piece, dispatch)
+  }
+  for ghost in merge_ghosts(motion) {
+    pieces[ghost.id] = board_ghost_view(ghost)
+  }
+  @html.div(
+    class="board-overlay-grid absolute inset-0 grid gap-px",
+    style=[
+      "grid-template-columns: repeat(\{width}, minmax(0, 1fr));",
+      "grid-template-rows: repeat(\{height}, minmax(0, 1fr));",
+    ],
+    pieces,
+  )
+}
+
+///|
 fn board_grid_view(
   game : GameModel,
   hovered_box_id : String?,
   dispatch : @rabbita.Dispatch[AppMsg],
   fit? : BoardFit? = None,
+  motion? : BoardMotion? = None,
 ) -> @html.Html {
   let width = model_width(game)
   let height = model_height(game)
-  let player = model_player(game)
   let boxes = model_boxes(game)
   let targets = model_targets(game)
   let lookup = build_board_lookup(width, height, boxes, targets)
@@ -232,25 +335,13 @@ fn board_grid_view(
       let pos : Position = { x, y }
       let target = find_target_at(width, targets, lookup, pos)
       let box = find_box_at(width, boxes, lookup, pos)
-      let is_player = player == pos
       let is_wall = match box {
         Some(b) => is_wall_kind(b.kind)
         None => false
       }
-      let is_hovered = match (box, hovered_box_id) {
-        (Some(b), Some(id)) => b.id == id
-        _ => false
-      }
-      let attrs = match box {
-        Some(b) if !is_wall =>
-          @html.Attrs::build()
-          .on_mouseenter(_ => dispatch(SetHoveredBox(Some(b.id))))
-          .on_mouseleave(_ => dispatch(SetHoveredBox(None)))
-        _ => @html.Attrs::build()
-      }
       let cell_children : Array[@html.Html] = []
       match target {
-        Some(t) if box is None && !is_player =>
+        Some(t) if box is None =>
           match t.requiredKind {
             Some(kind) =>
               cell_children.push(
@@ -270,54 +361,39 @@ fn board_grid_view(
         _ => ()
       }
       match box {
-        Some(b) => {
-          let box_class = if is_wall {
-            "board-wall"
-          } else {
-            crate_class(b.kind, is_hovered)
+        Some(_) =>
+          if is_wall {
+            cell_children.push(@html.div(class="board-wall", empty_children))
           }
-          cell_children.push(
-            @html.div(class=box_class, kind_badge(b.kind, compact=true)),
-          )
-        }
         None => ()
       }
-      if is_player {
-        cell_children.push(
-          @html.div(
-            class="player-marker",
-            @html.span(class="player-symbol", "λ"),
-          ),
-        )
-      }
-      cells.push(
-        @html.div(class=cell_floor_class(target), attrs~, cell_children),
-      )
+      cells.push(@html.div(class=cell_floor_class(target), cell_children))
     }
   }
-  let (grid_class, grid_style) = match fit {
+  let (shell_class, shell_style) = match fit {
     Some(size) =>
       (
-        "mx-auto grid gap-px",
-        [
-          "grid-template-columns: repeat(\{width}, minmax(0, 1fr));",
-          "grid-template-rows: repeat(\{height}, minmax(0, 1fr));",
-          "width: \{size.width}px;",
-          "height: \{size.height}px;",
-        ],
+        "board-grid-shell mx-auto",
+        ["width: \{size.width}px;", "height: \{size.height}px;"],
       )
     None =>
       (
-        "mx-auto grid w-full max-w-[920px] xl:max-w-[960px] gap-px",
-        [
-          "grid-template-columns: repeat(\{width}, minmax(0, 1fr));",
-          "grid-template-rows: repeat(\{height}, minmax(0, 1fr));",
-          "aspect-ratio: \{width} / \{height};",
-        ],
+        "board-grid-shell mx-auto w-full max-w-[920px] xl:max-w-[960px]",
+        ["aspect-ratio: \{width} / \{height};"],
       )
   }
   @html.div(class="game-grid-frame p-4 md:p-6", [
-    @html.div(class=grid_class, style=grid_style, cells),
+    @html.div(class=shell_class, style=shell_style, [
+      @html.div(
+        class="grid h-full w-full gap-px",
+        style=[
+          "grid-template-columns: repeat(\{width}, minmax(0, 1fr));",
+          "grid-template-rows: repeat(\{height}, minmax(0, 1fr));",
+        ],
+        cells,
+      ),
+      board_entity_layer(game, hovered_box_id, dispatch, motion, width, height),
+    ]),
   ])
 }
 

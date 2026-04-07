@@ -84,6 +84,7 @@ priv struct AppModel {
   gameModel : GameModel
   editor : EditorModel
   customLevels : Array[Level]
+  boardMotion : BoardMotion?
   viewport : @common.Viewport
   hoveredBoxId : String?
   showBackups : Bool
@@ -155,6 +156,7 @@ priv enum AppMsg {
   ReplayToLive
   ToggleReplay
   ReplayTick
+  AnimationFrame(Double)
   RestoreHistory
   EditorSetName(String)
   EditorSetDescription(String)
@@ -197,6 +199,7 @@ fn initial_app_model() -> AppModel {
     gameModel: reset_level(first_level),
     editor: initial_editor_model(),
     customLevels: load_saved_levels(),
+    boardMotion: None,
     viewport: initial_viewport(),
     hoveredBoxId: None,
     showBackups: false,
@@ -347,11 +350,7 @@ fn derive_play_view(model : AppModel) -> PlayViewData {
   let total_steps = live_move_count(model)
   let current_step = current_display_step(model)
   let is_history_view = current_step < total_steps
-  let display_model = if is_history_view {
-    index_history(model.gameModel, current_step)
-  } else {
-    model.gameModel
-  }
+  let display_model = display_game(model)
   {
     displayModel: display_model,
     currentStep: current_step,
@@ -408,6 +407,16 @@ fn current_display_step(model : AppModel) -> Int {
   match model.historyIndex {
     Some(step) if step >= 0 && step < total_steps => step
     _ => total_steps
+  }
+}
+
+///|
+fn display_game(model : AppModel) -> GameModel {
+  let total_steps = live_move_count(model)
+  match model.historyIndex {
+    Some(step) if step >= 0 && step < total_steps =>
+      index_history(model.gameModel, step)
+    _ => model.gameModel
   }
 }
 
