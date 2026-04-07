@@ -9,46 +9,121 @@ priv struct BoardLookup {
 
 ///|
 fn kind_badge(kind : Kind, compact? : Bool = false) -> @html.Html {
-  let label = if compact {
-    match kind {
-      Wall => " "
-      Atom(name) => name
-      Implication(_, _) => "->"
-      And(_, _) => "&"
-      Neg(_) => "~"
-      Pi1 => "pi1"
-      Pi2 => "pi2"
-    }
+  if compact {
+    @html.span(class=kind_symbol_class(kind), kind_symbol(kind))
   } else {
-    kind_text(kind)
+    @html.span(class=kind_pill_class(kind), kind_text(kind))
   }
-  let tone = match kind {
-    Wall =>
-      "inline-flex items-center justify-center border border-stone-900 px-2 py-1 text-xs font-semibold bg-stone-900 text-stone-100"
-    Atom(_) =>
-      "inline-flex items-center justify-center border border-blue-200 px-2 py-1 text-xs font-semibold bg-blue-100 text-blue-800"
-    Implication(_, _) =>
-      "inline-flex items-center justify-center border border-amber-200 px-2 py-1 text-xs font-semibold bg-amber-100 text-amber-900"
-    And(_, _) =>
-      "inline-flex items-center justify-center border border-emerald-200 px-2 py-1 text-xs font-semibold bg-emerald-100 text-emerald-900"
-    Neg(_) =>
-      "inline-flex items-center justify-center border border-rose-200 px-2 py-1 text-xs font-semibold bg-rose-100 text-rose-900"
-    Pi1 | Pi2 =>
-      "inline-flex items-center justify-center border border-violet-200 px-2 py-1 text-xs font-semibold bg-violet-100 text-violet-900"
+}
+
+///|
+fn kind_symbol(kind : Kind) -> String {
+  match kind {
+    Wall => ""
+    Atom(name) => name
+    Implication(_, _) => "→"
+    And(_, _) => "∧"
+    Neg(_) => "¬"
+    Pi1 => "π₁"
+    Pi2 => "π₂"
   }
-  @html.span(class=tone, label)
+}
+
+///|
+fn kind_precedence(kind : Kind) -> Int {
+  match kind {
+    Implication(_, _) => 10
+    And(_, _) => 20
+    Neg(_) => 30
+    _ => 40
+  }
+}
+
+///|
+fn maybe_wrap(text : String, kind : Kind, outer_prec : Int) -> String {
+  if kind_precedence(kind) < outer_prec {
+    "(\{text})"
+  } else {
+    text
+  }
+}
+
+///|
+fn kind_text_prec(kind : Kind, outer_prec : Int) -> String {
+  match kind {
+    Wall => "Wall"
+    Atom(name) => name
+    Pi1 => "π₁"
+    Pi2 => "π₂"
+    Neg(inner) => maybe_wrap("¬\{kind_text_prec(inner, 31)}", kind, outer_prec)
+    And(left, right) =>
+      maybe_wrap(
+        "\{kind_text_prec(left, 20)} ∧ \{kind_text_prec(right, 20)}",
+        kind,
+        outer_prec,
+      )
+    Implication(left, right) =>
+      maybe_wrap(
+        "\{kind_text_prec(left, 11)} → \{kind_text_prec(right, 10)}",
+        kind,
+        outer_prec,
+      )
+  }
 }
 
 ///|
 fn kind_text(kind : Kind) -> String {
-  match kind {
-    Wall => "Wall"
-    Atom(name) => name
-    Implication(left, right) => "(\{kind_text(left)} -> \{kind_text(right)})"
-    And(left, right) => "(\{kind_text(left)} & \{kind_text(right)})"
-    Neg(inner) => "~\{kind_text(inner)}"
-    Pi1 => "pi1"
-    Pi2 => "pi2"
+  kind_text_prec(kind, 0)
+}
+
+///|
+fn kind_symbol_class(kind : Kind) -> String {
+  let size_class = match kind {
+    Atom(name) if name.length() > 1 => "board-kind-symbol--wide"
+    Pi1 | Pi2 => "board-kind-symbol--wide"
+    _ => "board-kind-symbol--single"
+  }
+  let tone_class = match kind {
+    Wall => "board-kind-symbol--wall"
+    Atom(_) => "board-kind-symbol--atom"
+    Implication(_, _) => "board-kind-symbol--implication"
+    And(_, _) => "board-kind-symbol--and"
+    Neg(_) => "board-kind-symbol--neg"
+    Pi1 => "board-kind-symbol--pi1"
+    Pi2 => "board-kind-symbol--pi2"
+  }
+  "board-kind-symbol \{size_class} \{tone_class}"
+}
+
+///|
+fn kind_pill_class(kind : Kind) -> String {
+  let tone_class = match kind {
+    Wall => "logic-kind-pill--wall"
+    Atom(_) => "logic-kind-pill--atom"
+    Implication(_, _) => "logic-kind-pill--implication"
+    And(_, _) => "logic-kind-pill--and"
+    Neg(_) => "logic-kind-pill--neg"
+    Pi1 => "logic-kind-pill--pi1"
+    Pi2 => "logic-kind-pill--pi2"
+  }
+  "logic-kind-pill \{tone_class}"
+}
+
+///|
+fn crate_class(kind : Kind, hovered : Bool) -> String {
+  let tone_class = match kind {
+    Atom(_) => "board-crate--atom"
+    Implication(_, _) => "board-crate--implication"
+    And(_, _) => "board-crate--and"
+    Neg(_) => "board-crate--neg"
+    Pi1 => "board-crate--pi1"
+    Pi2 => "board-crate--pi2"
+    Wall => "board-crate--wall"
+  }
+  if hovered {
+    "board-crate \{tone_class} board-crate--hover"
+  } else {
+    "board-crate \{tone_class}"
   }
 }
 
@@ -180,15 +255,15 @@ fn board_grid_view(
             Some(kind) =>
               cell_children.push(
                 @html.div(
-                  class="pointer-events-none opacity-60",
+                  class="board-target-preview pointer-events-none",
                   kind_badge(kind, compact=true),
                 ),
               )
             None =>
               cell_children.push(
                 @html.span(
-                  class="pointer-events-none text-xs font-bold uppercase tracking-[0.18em] opacity-40",
-                  "goal",
+                  class="board-target-preview board-target-preview--open pointer-events-none",
+                  "⊙",
                 ),
               )
           }
@@ -198,10 +273,8 @@ fn board_grid_view(
         Some(b) => {
           let box_class = if is_wall {
             "board-wall"
-          } else if is_hovered {
-            "board-crate board-crate--hover"
           } else {
-            "board-crate"
+            crate_class(b.kind, is_hovered)
           }
           cell_children.push(
             @html.div(class=box_class, kind_badge(b.kind, compact=true)),
@@ -210,7 +283,12 @@ fn board_grid_view(
         None => ()
       }
       if is_player {
-        cell_children.push(@html.div(class="player-marker text-lg", "◆"))
+        cell_children.push(
+          @html.div(
+            class="player-marker",
+            @html.span(class="player-symbol", "λ"),
+          ),
+        )
       }
       cells.push(
         @html.div(class=cell_floor_class(target), attrs~, cell_children),
@@ -220,7 +298,7 @@ fn board_grid_view(
   let (grid_class, grid_style) = match fit {
     Some(size) =>
       (
-        "mx-auto grid gap-2",
+        "mx-auto grid gap-px",
         [
           "grid-template-columns: repeat(\{width}, minmax(0, 1fr));",
           "grid-template-rows: repeat(\{height}, minmax(0, 1fr));",
@@ -230,7 +308,7 @@ fn board_grid_view(
       )
     None =>
       (
-        "mx-auto grid w-full max-w-[920px] xl:max-w-[960px] gap-2",
+        "mx-auto grid w-full max-w-[920px] xl:max-w-[960px] gap-px",
         [
           "grid-template-columns: repeat(\{width}, minmax(0, 1fr));",
           "grid-template-rows: repeat(\{height}, minmax(0, 1fr));",
@@ -368,7 +446,7 @@ fn editor_grid_view(
             Some(kind) =>
               cell_children.push(
                 @html.div(
-                  class="pointer-events-none opacity-60",
+                  class="board-target-preview pointer-events-none",
                   kind_badge(kind, compact=true),
                 ),
               )
@@ -378,7 +456,11 @@ fn editor_grid_view(
       }
       match box {
         Some(b) => {
-          let box_class = if is_wall { "board-wall" } else { "board-crate" }
+          let box_class = if is_wall {
+            "board-wall"
+          } else {
+            crate_class(b.kind, false)
+          }
           cell_children.push(
             @html.div(class=box_class, kind_badge(b.kind, compact=true)),
           )
@@ -386,7 +468,12 @@ fn editor_grid_view(
         None => ()
       }
       if is_player {
-        cell_children.push(@html.div(class="player-marker text-lg", "◆"))
+        cell_children.push(
+          @html.div(
+            class="player-marker",
+            @html.span(class="player-symbol", "λ"),
+          ),
+        )
       }
       let attrs = @html.Attrs::build().on_click(_ => {
         dispatch(EditorApplyCell(pos))
@@ -398,7 +485,7 @@ fn editor_grid_view(
   }
   @html.div(class="game-grid-frame p-4 md:p-6", [
     @html.div(
-      class="mx-auto grid w-full max-w-[920px] gap-2",
+      class="mx-auto grid w-full max-w-[920px] gap-px",
       style=[
         "grid-template-columns: repeat(\{width}, minmax(0, 1fr));",
         "grid-template-rows: repeat(\{height}, minmax(0, 1fr));",
@@ -575,27 +662,27 @@ fn editor_sidebar(
             @html.option(
               value="pi1",
               selected=editor.builder == Pi1Builder,
-              "Pi1",
+              "π₁",
             ),
             @html.option(
               value="pi2",
               selected=editor.builder == Pi2Builder,
-              "Pi2",
+              "π₂",
             ),
             @html.option(
               value="and",
               selected=editor.builder == AndBuilder,
-              "And (A, B)",
+              "A ∧ B",
             ),
             @html.option(
               value="impl",
               selected=editor.builder == ImplBuilder,
-              "Imp (P, Q)",
+              "P → Q",
             ),
             @html.option(
               value="neg",
               selected=editor.builder == NegBuilder,
-              "Neg (A)",
+              "¬A",
             ),
           ],
         ),
