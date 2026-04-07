@@ -10,52 +10,14 @@ pub fn key_to_direction(key : String) -> Direction? {
 }
 
 ///|
-const KEY_ACTION_NONE = 0
-
-///|
-const KEY_ACTION_UNDO = 1
-
-///|
-const KEY_ACTION_RESET = 2
-
-///|
-const KEY_ACTION_OPEN_BACKUPS = 3
-
-///|
-const KEY_ACTION_CLOSE_BACKUPS = 4
-
-///|
-const KEY_ACTION_OPEN_MENU = 5
-
-///|
-pub fn key_action_none() -> Int {
-  KEY_ACTION_NONE
-}
-
-///|
-pub fn key_action_undo() -> Int {
-  KEY_ACTION_UNDO
-}
-
-///|
-pub fn key_action_reset() -> Int {
-  KEY_ACTION_RESET
-}
-
-///|
-pub fn key_action_open_backups() -> Int {
-  KEY_ACTION_OPEN_BACKUPS
-}
-
-///|
-pub fn key_action_close_backups() -> Int {
-  KEY_ACTION_CLOSE_BACKUPS
-}
-
-///|
-pub fn key_action_open_menu() -> Int {
-  KEY_ACTION_OPEN_MENU
-}
+pub(all) enum KeyAction {
+  None
+  Undo
+  Reset
+  OpenBackups
+  CloseBackups
+  OpenMenu
+} derive(Eq)
 
 ///|
 pub fn key_control_action(
@@ -64,21 +26,21 @@ pub fn key_control_action(
   meta : Bool,
   is_solved : Bool,
   show_backups : Bool,
-) -> Int {
+) -> KeyAction {
   if show_backups {
     match key {
-      "Escape" | "b" | "B" => KEY_ACTION_CLOSE_BACKUPS
-      _ => KEY_ACTION_NONE
+      "Escape" | "b" | "B" => CloseBackups
+      _ => None
     }
   } else if is_solved {
-    KEY_ACTION_NONE
+    None
   } else {
     match key {
-      "z" | "Z" => KEY_ACTION_UNDO
-      "r" | "R" if !ctrl && !meta => KEY_ACTION_RESET
-      "b" | "B" => KEY_ACTION_OPEN_BACKUPS
-      "Escape" => KEY_ACTION_OPEN_MENU
-      _ => KEY_ACTION_NONE
+      "z" | "Z" => Undo
+      "r" | "R" if !ctrl && !meta => Reset
+      "b" | "B" => OpenBackups
+      "Escape" => OpenMenu
+      _ => None
     }
   }
 }
@@ -509,30 +471,4 @@ pub fn get_levels() -> Array[Level] {
     initial_level()
   }
   levels
-}
-
-///|
-pub fn dispatch(
-  model : GameModel,
-  setModel : ((GameModel) -> GameModel) -> Unit,
-  userInput : String,
-) -> Direction? {
-  match userInput {
-    k if key_to_direction(k) is Some(dir) => Some(dir)
-    "z" | "Z" => {
-      setModel(undo)
-      None
-    }
-    "r" | "R" => {
-      let current_level = levels.search_by(l => l.id == model.snapshot.levelId)
-      match current_level {
-        None => None
-        Some(idx) => {
-          setModel(_ => reset_level(levels[idx]))
-          None
-        }
-      }
-    }
-    _ => None
-  }
 }

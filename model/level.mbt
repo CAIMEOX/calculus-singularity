@@ -35,16 +35,6 @@ pub fn[T] Dim::run(dim : Dim, x : T, y : T) -> T {
 }
 
 ///|
-pub fn mk_X() -> Dim {
-  Dim::X
-}
-
-///|
-pub fn mk_Y() -> Dim {
-  Dim::Y
-}
-
-///|
 pub fn Level::resize_level(level : Level, dim : Dim, val : Int) -> Level {
   let v = @cmp.maximum(3, @cmp.minimum(MAX_SIZE, val))
   let mk_f = (pos : Position) => dim.run(pos.x < v, pos.y < v)
@@ -178,41 +168,6 @@ pub fn Level::update_cell(
       { ..level, targets, }
     }
   }
-}
-
-///|
-pub fn mk_atom(name : String) -> Kind {
-  Atom(name)
-}
-
-///|
-pub fn mk_pi1() -> Kind {
-  Pi1
-}
-
-///|
-pub fn mk_pi2() -> Kind {
-  Pi2
-}
-
-///|
-pub fn mk_and(left : Kind, right : Kind) -> Kind {
-  And(left, right)
-}
-
-///|
-pub fn mk_implication(left : Kind, right : Kind) -> Kind {
-  Implication(left, right)
-}
-
-///|
-pub fn mk_neg(inner : Kind) -> Kind {
-  Neg(inner)
-}
-
-///|
-pub fn mk_wall() -> Kind {
-  Wall
 }
 
 ///|

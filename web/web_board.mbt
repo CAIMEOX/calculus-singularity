@@ -451,7 +451,7 @@ fn editor_sidebar(
             @html.input(
               class="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-center text-sm text-stone-900 outline-none transition focus:border-blue-400 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100",
               value="\{level.width}",
-              on_change=dispatch.map(value => EditorResize(mk_X(), value)),
+              on_change=dispatch.map(value => EditorResize(X, value)),
               empty_children,
             ),
           ]),
@@ -463,7 +463,7 @@ fn editor_sidebar(
             @html.input(
               class="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-center text-sm text-stone-900 outline-none transition focus:border-blue-400 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100",
               value="\{level.height}",
-              on_change=dispatch.map(value => EditorResize(mk_Y(), value)),
+              on_change=dispatch.map(value => EditorResize(Y, value)),
               empty_children,
             ),
           ]),
@@ -474,10 +474,10 @@ fn editor_sidebar(
             "Insert At Player",
           ),
           @html.div(class="grid grid-cols-2 gap-2", [
-            editor_grid_button(dispatch, EditorInsert(mk_Y(), 0), "Row Above"),
-            editor_grid_button(dispatch, EditorInsert(mk_Y(), 1), "Row Below"),
-            editor_grid_button(dispatch, EditorInsert(mk_X(), 0), "Col Left"),
-            editor_grid_button(dispatch, EditorInsert(mk_X(), 1), "Col Right"),
+            editor_grid_button(dispatch, EditorInsert(Y, 0), "Row Above"),
+            editor_grid_button(dispatch, EditorInsert(Y, 1), "Row Below"),
+            editor_grid_button(dispatch, EditorInsert(X, 0), "Col Left"),
+            editor_grid_button(dispatch, EditorInsert(X, 1), "Col Right"),
           ]),
         ]),
         @html.div(class="mt-4 space-y-2", [
@@ -486,8 +486,8 @@ fn editor_sidebar(
             "Delete At Player",
           ),
           @html.div(class="grid grid-cols-2 gap-2", [
-            editor_grid_button(dispatch, EditorDelete(mk_Y()), "Delete Row"),
-            editor_grid_button(dispatch, EditorDelete(mk_X()), "Delete Col"),
+            editor_grid_button(dispatch, EditorDelete(Y), "Delete Row"),
+            editor_grid_button(dispatch, EditorDelete(X), "Delete Col"),
           ]),
         ]),
       ],

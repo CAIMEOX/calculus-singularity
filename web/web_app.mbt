@@ -56,32 +56,26 @@ fn handle_play_keydown(
     model_is_solved(model.gameModel),
     model.showBackups,
   )
-  if model.showBackups {
-    if action == key_action_close_backups() {
-      { ..model, showBackups: false }
-    } else {
-      model
-    }
-  } else if action == key_action_undo() {
-    with_live_game(model, undo(model.gameModel))
-  } else if action == key_action_reset() {
-    with_live_game(model, reset_level(current_level(model)))
-  } else if action == key_action_open_backups() {
-    { ..model, showBackups: true }
-  } else if action == key_action_open_menu() {
-    {
-      ..model,
-      viewMode: Menu,
-      historyIndex: None,
-      isPlaying: false,
-      showBackups: false,
-    }
-  } else {
-    match key_to_direction(keyboard.key()) {
-      Some(dir) if !model_is_solved(model.gameModel) =>
-        with_live_game(model, update_model(model.gameModel, dir))
-      _ => model
-    }
+  match action {
+    CloseBackups if model.showBackups => { ..model, showBackups: false }
+    Undo => with_live_game(model, undo(model.gameModel))
+    Reset => with_live_game(model, reset_level(current_level(model)))
+    OpenBackups => { ..model, showBackups: true }
+    OpenMenu =>
+      {
+        ..model,
+        viewMode: Menu,
+        historyIndex: None,
+        isPlaying: false,
+        showBackups: false,
+      }
+    None =>
+      match key_to_direction(keyboard.key()) {
+        Some(dir) if !model_is_solved(model.gameModel) =>
+          with_live_game(model, update_model(model.gameModel, dir))
+        _ => model
+      }
+    _ => model
   }
 }
 

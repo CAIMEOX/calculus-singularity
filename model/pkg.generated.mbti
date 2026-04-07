@@ -3,7 +3,6 @@ package "username/temp_moon/model"
 
 import {
   "moonbitlang/core/json",
-  "moonbitlang/core/list",
 }
 
 // Values
@@ -21,65 +20,23 @@ pub fn compose_kinds(Kind, Kind) -> Kind?
 
 pub fn create_backup(GameModel, Int) -> GameModel
 
-pub fn dispatch(GameModel, ((GameModel) -> GameModel) -> Unit, String) -> Direction?
-
 pub fn get_levels() -> Array[Level]
 
 pub fn index_history(GameModel, Int) -> GameModel
 
 pub fn jump_to_history(GameModel, Int) -> GameModel
 
-pub fn key_action_close_backups() -> Int
-
-pub fn key_action_none() -> Int
-
-pub fn key_action_open_backups() -> Int
-
-pub fn key_action_open_menu() -> Int
-
-pub fn key_action_reset() -> Int
-
-pub fn key_action_undo() -> Int
-
-pub fn key_control_action(String, Bool, Bool, Bool, Bool) -> Int
+pub fn key_control_action(String, Bool, Bool, Bool, Bool) -> KeyAction
 
 pub fn key_to_direction(String) -> Direction?
-
-pub fn kind_inner(Kind) -> Kind
-
-pub fn kind_left(Kind) -> Kind
-
-pub fn kind_name(Kind) -> String
-
-pub fn kind_right(Kind) -> Kind
 
 pub fn kind_to_string(Kind) -> String
 
 pub fn kind_to_tag(Kind) -> String
 
-pub fn list_to_array(@list.List[Direction]) -> Array[Direction]
-
 pub fn load_level(String) -> Level?
 
 pub fn load_replay(String) -> ReplayData?
-
-pub fn mk_X() -> Dim
-
-pub fn mk_Y() -> Dim
-
-pub fn mk_and(Kind, Kind) -> Kind
-
-pub fn mk_atom(String) -> Kind
-
-pub fn mk_implication(Kind, Kind) -> Kind
-
-pub fn mk_neg(Kind) -> Kind
-
-pub fn mk_pi1() -> Kind
-
-pub fn mk_pi2() -> Kind
-
-pub fn mk_wall() -> Kind
 
 pub fn model_boxes(GameModel) -> Array[Box]
 
@@ -138,6 +95,15 @@ pub(all) enum Direction {
 } derive(Eq, ToJson, @json.FromJson)
 
 type GameModel
+
+pub(all) enum KeyAction {
+  None
+  Undo
+  Reset
+  OpenBackups
+  CloseBackups
+  OpenMenu
+} derive(Eq)
 
 pub(all) enum Kind {
   Wall
