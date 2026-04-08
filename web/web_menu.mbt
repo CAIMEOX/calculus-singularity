@@ -94,6 +94,7 @@ fn menu_view(
 ) -> @html.Html {
   let levels = get_levels()
   @html.div(class=page_class(model), [
+    help_overlay(model, dispatch),
     @html.main_(
       class="mx-auto flex min-h-screen max-w-6xl flex-col gap-10 px-6 py-12",
       [
@@ -116,11 +117,20 @@ fn menu_view(
               "Open Level Editor",
               primary=true,
             ),
+            toolbar_icon_button(dispatch, OpenHelp, "?", "How To Play"),
             toolbar_icon_button(
               dispatch,
               ToggleDarkMode,
-              if model.darkMode { "☼" } else { "☾" },
-              if model.darkMode { "Light Mode" } else { "Dark Mode" },
+              if model.darkMode {
+                "☼"
+              } else {
+                "☾"
+              },
+              if model.darkMode {
+                "Light Mode"
+              } else {
+                "Dark Mode"
+              },
             ),
           ]),
         ]),

@@ -410,6 +410,167 @@ fn level_introduction_neg() -> Level {
 }
 
 ///|
+fn level_double_negation() -> Level {
+  let a = atom("A")
+  let b = atom("B")
+  let p = atom("P")
+  let q = atom("Q")
+  let not_not_ab = neg(neg(conj(neg(a), neg(b))))
+  {
+    id: 10,
+    name: "Double Negation",
+    description: "¬(¬A) is not equivalent to A",
+    width: 6,
+    height: 5,
+    playerStart: pos(0, 2),
+    boxes: [
+      term_box("box_1", imp(p, neg(conj(neg(a), neg(b)))), 2, 1),
+      term_box("box_2", neg(atom("?")), 2, 2),
+      wall_box("box_5", 3, 3),
+      wall_box("box_6", 1, 1),
+      term_box("box_8", p, 1, 2),
+      term_box("box_10", imp(not_not_ab, q), 4, 3),
+      term_box("box_12", imp(conj(neg(a), neg(b)), q), 2, 3),
+      wall_box("box_15", 0, 4),
+      wall_box("box_23", 5, 2),
+      wall_box("box_25", 0, 3),
+    ],
+    targets: [goal("target_4_1", q, 4, 1)],
+  }
+}
+
+///|
+fn level_multi_goals() -> Level {
+  let p = atom("P")
+  let q = atom("Q")
+  {
+    id: 11,
+    name: "Multi Goals",
+    description: "One more grid",
+    width: 6,
+    height: 7,
+    playerStart: pos(3, 3),
+    boxes: [
+      wall_box("box_1", 5, 2),
+      wall_box("box_2", 5, 3),
+      wall_box("box_3", 5, 4),
+      wall_box("box_4", 5, 5),
+      wall_box("box_5", 4, 5),
+      wall_box("box_6", 3, 5),
+      wall_box("box_7", 3, 6),
+      wall_box("box_8", 2, 6),
+      wall_box("box_9", 1, 6),
+      wall_box("box_10", 0, 6),
+      wall_box("box_13", 0, 3),
+      wall_box("box_14", 0, 2),
+      wall_box("box_15", 4, 2),
+      wall_box("box_16", 3, 2),
+      wall_box("box_17", 3, 1),
+      wall_box("box_18", 3, 0),
+      wall_box("box_19", 2, 0),
+      wall_box("box_20", 1, 0),
+      wall_box("box_21", 0, 0),
+      term_box("box_23", p, 3, 4),
+      term_box("box_24", q, 1, 2),
+      wall_box("box_26", 0, 4),
+      term_box("box_28", imp(q, p), 1, 1),
+      term_box("box_30", imp(p, q), 0, 1),
+      wall_box("box_31", 0, 5),
+    ],
+    targets: [goal("target_2_1", p, 2, 1), goal("target_1_3", q, 1, 3)],
+  }
+}
+
+///|
+fn level_heart() -> Level {
+  let x = atom("X")
+  let y = atom("Y")
+  {
+    id: 12,
+    name: "Heart",
+    description: "Around the corner",
+    width: 8,
+    height: 8,
+    playerStart: pos(4, 1),
+    boxes: [
+      wall_box("box_1", 4, 0),
+      wall_box("box_2", 5, 0),
+      wall_box("box_3", 3, 0),
+      wall_box("box_4", 3, 1),
+      wall_box("box_5", 3, 2),
+      wall_box("box_6", 3, 3),
+      wall_box("box_7", 4, 3),
+      wall_box("box_8", 6, 0),
+      wall_box("box_10", 7, 1),
+      wall_box("box_11", 7, 2),
+      wall_box("box_12", 7, 3),
+      wall_box("box_13", 7, 4),
+      wall_box("box_14", 4, 4),
+      wall_box("box_15", 3, 4),
+      wall_box("box_16", 2, 3),
+      wall_box("box_17", 1, 3),
+      wall_box("box_18", 0, 4),
+      wall_box("box_19", 0, 5),
+      wall_box("box_20", 0, 6),
+      wall_box("box_21", 1, 7),
+      wall_box("box_22", 2, 7),
+      wall_box("box_23", 3, 7),
+      wall_box("box_24", 4, 7),
+      wall_box("box_25", 5, 7),
+      wall_box("box_26", 6, 7),
+      wall_box("box_27", 7, 7),
+      wall_box("box_28", 7, 6),
+      wall_box("box_30", 7, 5),
+      term_box("box_31", x, 5, 2),
+      term_box("box_32", y, 2, 5),
+      term_box("box_33", x, 5, 5),
+      token_box("box_34", Pi1, 5, 6),
+      term_box("box_35", x, 6, 6),
+      wall_box("box_36", 0, 3),
+      wall_box("box_37", 0, 7),
+      wall_box("box_38", 7, 0),
+    ],
+    targets: [goal("target_2_6", x, 2, 6), goal("target_3_6", y, 3, 6)],
+  }
+}
+
+///|
+fn level_how_did_we_get_here() -> Level {
+  let a = atom("A")
+  let b = atom("B")
+  let p = atom("P")
+  let r = atom("R")
+  let s = atom("S")
+  {
+    id: 13,
+    name: "How Did We Get Here? (by Asterless)",
+    description: "Loop and swap out",
+    width: 7,
+    height: 5,
+    playerStart: pos(3, 3),
+    boxes: [
+      term_box("box_6", a, 2, 3),
+      term_box("box_12", conj(b, a), 1, 2),
+      term_box("box_15", imp(a, b), 2, 2),
+      token_box("box_17", Pi1, 5, 2),
+      wall_box("box_21", 3, 1),
+      wall_box("box_24", 3, 2),
+      term_box("box_25", imp(b, a), 4, 2),
+      term_box("box_34", p, 4, 3),
+      term_box("box_35", neg(atom("?")), 1, 1),
+      term_box("box_36", conj(r, s), 4, 1),
+      term_box("box_37", r, 2, 1),
+      token_box("box_40", Pi2, 5, 1),
+    ],
+    targets: [
+      goal("target_6_0", conj(a, b), 6, 0),
+      goal("target_0_0", neg(p), 0, 0),
+      goal("target_3_0", conj(s, r), 3, 0),
+    ],
+  }
+}
+
+///|
 let levels : Array[Level] = [
   level_axiom(),
   level_introduction_and(),
@@ -420,6 +581,10 @@ let levels : Array[Level] = [
   level_elimination_and(),
   level_assoc(),
   level_introduction_neg(),
+  level_double_negation(),
+  level_multi_goals(),
+  level_heart(),
+  level_how_did_we_get_here(),
 ]
 
 ///|

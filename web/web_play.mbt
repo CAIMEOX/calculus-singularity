@@ -264,6 +264,8 @@ fn play_view(
   @html.div(
     class="\{page_class(model)} h-screen overflow-hidden overscroll-none",
     [
+      completion_overlay(model, dispatch),
+      help_overlay(model, dispatch),
       backup_overlay(model, dispatch),
       @html.main_(
         class="relative mx-auto flex h-full min-h-0 w-full max-w-[1520px] flex-col px-3 py-3 sm:px-4 sm:py-4 lg:px-6 lg:py-5",
@@ -281,6 +283,7 @@ fn play_view(
                 ]),
                 @html.div(class="flex flex-wrap gap-2 self-start", [
                   toolbar_icon_button(dispatch, OpenMenu, "≡", "Menu"),
+                  toolbar_icon_button(dispatch, OpenHelp, "?", "How To Play"),
                   toolbar_icon_button(
                     dispatch,
                     ToggleDarkMode,

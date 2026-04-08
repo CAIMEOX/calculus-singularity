@@ -56,13 +56,13 @@ fn formula_text_prec(formula : Formula, outer_prec : Int) -> String {
       maybe_wrap("¬\{formula_text_prec(inner, 31)}", formula, outer_prec)
     And(left, right) =>
       maybe_wrap(
-        "\{formula_text_prec(left, 20)} ∧ \{formula_text_prec(right, 20)}",
+        "\{formula_text_prec(left, 21)} ∧ \{formula_text_prec(right, 21)}",
         formula,
         outer_prec,
       )
     Implication(left, right) =>
       maybe_wrap(
-        "\{formula_text_prec(left, 11)} → \{formula_text_prec(right, 10)}",
+        "\{formula_text_prec(left, 11)} → \{formula_text_prec(right, 11)}",
         formula,
         outer_prec,
       )
@@ -598,6 +598,7 @@ fn editor_piece_role(tool : Tool) -> String {
   }
 }
 
+///|
 fn editor_grid_view(
   editor : EditorModel,
   dispatch : @rabbita.Dispatch[AppMsg],
@@ -841,6 +842,132 @@ fn backup_overlay(
               }),
             )
           },
+        ],
+      ),
+    ],
+  )
+}
+
+///|
+fn completion_overlay(
+  model : AppModel,
+  dispatch : @rabbita.Dispatch[AppMsg],
+) -> @html.Html {
+  guard model.showLevelComplete else { return @html.nothing }
+  let next_level = next_campaign_level(model)
+  @html.div(
+    class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/60 px-4",
+    [
+      @html.div(
+        class="w-full max-w-md border border-stone-300 bg-white p-6 shadow-xl dark:border-stone-700 dark:bg-stone-900",
+        [
+          @html.div(class="space-y-2", [
+            @html.p(
+              class="hud-label text-[11px] uppercase tracking-[0.22em] text-stone-500",
+              "Level Complete",
+            ),
+            @html.h2(
+              class="display-font text-3xl text-stone-900 dark:text-stone-100",
+              current_level_name(model),
+            ),
+            @html.p(
+              class="text-sm leading-7 text-stone-600 dark:text-stone-300",
+              "Solved in \{model_move_count(model.gameModel)} moves.",
+            ),
+            match next_level {
+              Some(level) =>
+                @html.p(
+                  class="text-sm leading-7 text-stone-500 dark:text-stone-400",
+                  "Next: \{level.id}. \{level.name}",
+                )
+              None =>
+                @html.p(
+                  class="text-sm leading-7 text-stone-500 dark:text-stone-400",
+                  "This run is complete.",
+                )
+            },
+          ]),
+          @html.div(class="mt-6 flex flex-wrap gap-2", [
+            match next_level {
+              Some(_) =>
+                @html.button(
+                  class="border border-stone-900 bg-stone-900 px-4 py-3 text-sm font-semibold text-white dark:border-stone-100 dark:bg-stone-100 dark:text-stone-900",
+                  on_click=dispatch(AdvanceToNextLevel),
+                  "Next Level",
+                )
+              None =>
+                @html.button(
+                  class="border border-stone-900 bg-stone-900 px-4 py-3 text-sm font-semibold text-white dark:border-stone-100 dark:bg-stone-100 dark:text-stone-900",
+                  on_click=dispatch(OpenMenu),
+                  "Back To Menu",
+                )
+            },
+            @html.button(
+              class="border border-stone-300/70 bg-white/60 px-4 py-3 text-sm font-semibold text-stone-700 dark:border-stone-700 dark:bg-stone-900/40 dark:text-stone-200",
+              on_click=dispatch(CloseLevelComplete),
+              "Stay Here",
+            ),
+          ]),
+        ],
+      ),
+    ],
+  )
+}
+
+///|
+fn help_overlay(
+  model : AppModel,
+  dispatch : @rabbita.Dispatch[AppMsg],
+) -> @html.Html {
+  guard model.showHelp else { return @html.nothing }
+  @html.div(
+    class="fixed inset-0 z-40 flex items-center justify-center bg-stone-950/60 px-4",
+    [
+      @html.div(
+        class="w-full max-w-xl border border-stone-300 bg-white p-6 shadow-xl dark:border-stone-700 dark:bg-stone-900",
+        [
+          @html.div(class="mb-5 flex items-center justify-between gap-4", [
+            @html.div(class="space-y-1", [
+              @html.h2(
+                class="display-font text-3xl text-stone-900 dark:text-stone-100",
+                "How To Play",
+              ),
+              @html.p(
+                class="text-sm text-stone-500 dark:text-stone-400",
+                "Build the target formulas by pushing logic pieces around the board.",
+              ),
+            ]),
+            @html.button(
+              class="border border-stone-300/70 bg-white/60 px-3 py-2 text-sm font-semibold text-stone-700 dark:border-stone-700 dark:bg-stone-900/40 dark:text-stone-200",
+              on_click=dispatch(CloseHelp),
+              "Close",
+            ),
+          ]),
+          @html.div(
+            class="space-y-4 text-sm leading-7 text-stone-700 dark:text-stone-200",
+            [
+              @html.p(
+                class="font-medium",
+                "1. Move λ with WASD or the arrow keys.",
+              ),
+              @html.p(
+                class="font-medium",
+                "2. Push boxes together to combine formulas and tokens.",
+              ),
+              @html.p(
+                class="font-medium",
+                "3. A with A -> B produces B. Two formulas can always pair into A & B.",
+              ),
+              @html.p(
+                class="font-medium",
+                "4. Use π₁ and π₂ to extract the left or right side of a conjunction.",
+              ),
+              @html.p(
+                class="font-medium",
+                "5. Place the required formula onto each highlighted target to clear the level.",
+              ),
+            ],
+          ),
         ],
       ),
     ],

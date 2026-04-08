@@ -3,33 +3,47 @@ fn handle_play_keydown(
   model : AppModel,
   keyboard : @common.Keyboard,
 ) -> AppModel {
-  let action = key_control_action(
-    keyboard.key(),
-    keyboard.ctrl_key(),
-    keyboard.meta_key(),
-    model_is_solved(model.gameModel),
-    model.showBackups,
-  )
-  match action {
-    CloseBackups if model.showBackups => { ..model, showBackups: false }
-    Undo => with_live_game(model, undo(model.gameModel))
-    Reset => with_live_game(model, reset_level(current_level(model)))
-    OpenBackups => { ..model, showBackups: true }
-    OpenMenu =>
-      {
-        ..model,
-        viewMode: Menu,
-        historyIndex: None,
-        isPlaying: false,
-        showBackups: false,
-      }
-    None =>
-      match key_to_direction(keyboard.key()) {
-        Some(dir) if !model_is_solved(model.gameModel) =>
-          with_live_game(model, update_model(model.gameModel, dir))
-        _ => model
-      }
-    _ => model
+  if model.showLevelComplete {
+    if keyboard.key() == "Escape" {
+      { ..model, showLevelComplete: false }
+    } else {
+      model
+    }
+  } else if model.showHelp {
+    if keyboard.key() == "Escape" {
+      { ..model, showHelp: false }
+    } else {
+      model
+    }
+  } else {
+    let action = key_control_action(
+      keyboard.key(),
+      keyboard.ctrl_key(),
+      keyboard.meta_key(),
+      model_is_solved(model.gameModel),
+      model.showBackups,
+    )
+    match action {
+      CloseBackups if model.showBackups => { ..model, showBackups: false }
+      Undo => with_live_game(model, undo(model.gameModel))
+      Reset => with_live_game(model, reset_level(current_level(model)))
+      OpenBackups => { ..model, showBackups: true }
+      OpenMenu =>
+        {
+          ..model,
+          viewMode: Menu,
+          historyIndex: None,
+          isPlaying: false,
+          showBackups: false,
+        }
+      None =>
+        match key_to_direction(keyboard.key()) {
+          Some(dir) if !model_is_solved(model.gameModel) =>
+            with_live_game(model, update_model(model.gameModel, dir))
+          _ => model
+        }
+      _ => model
+    }
   }
 }
 
@@ -151,7 +165,30 @@ fn finalize_update(
   result : (@rabbita.Cmd, AppModel),
 ) -> (@rabbita.Cmd, AppModel) {
   let (cmd, next) = result
-  (cmd, sync_board_motion(prev, next))
+  let next = sync_board_motion(prev, next)
+  let completed_now = prev.viewMode == Play &&
+    next.viewMode == Play &&
+    !model_is_solved(prev.gameModel) &&
+    model_is_solved(next.gameModel) &&
+    next.historyIndex is None
+  let next = if completed_now {
+    {
+      ..next,
+      showLevelComplete: true,
+      showBackups: false,
+      showHelp: false,
+      isPlaying: false,
+    }
+  } else {
+    next
+  }
+  let persist_cmd = if solved_count(prev.solvedLevels) !=
+    solved_count(next.solvedLevels) {
+    persist_completed_levels(next.solvedLevels)
+  } else {
+    @rabbita.none
+  }
+  (@rabbita.batch([cmd, persist_cmd]), next)
 }
 
 ///|
@@ -172,6 +209,8 @@ fn app_update(
                 viewMode: Play,
                 hoveredBoxId: None,
                 showBackups: false,
+                showHelp: false,
+                showLevelComplete: false,
               }),
             )
           None => no_cmd(model)
@@ -184,17 +223,40 @@ fn app_update(
             historyIndex: None,
             isPlaying: false,
             showBackups: false,
+            showHelp: false,
+            showLevelComplete: false,
           }),
         )
-      OpenEditor => no_cmd(clear_notice({ ..model, viewMode: Edit }))
+      OpenEditor =>
+        no_cmd(
+          clear_notice({
+            ..model,
+            viewMode: Edit,
+            showHelp: false,
+            showLevelComplete: false,
+          }),
+        )
       OpenEditorFromPlay =>
         no_cmd(
           set_editor_level(
-            { ..model, viewMode: Edit },
+            {
+              ..model,
+              viewMode: Edit,
+              showHelp: false,
+              showLevelComplete: false,
+            },
             editor_from_live_board(model),
           ),
         )
-      ReturnFromEditor => no_cmd(clear_notice({ ..model, viewMode: Menu }))
+      ReturnFromEditor =>
+        no_cmd(
+          clear_notice({
+            ..model,
+            viewMode: Menu,
+            showHelp: false,
+            showLevelComplete: false,
+          }),
+        )
       ToggleDarkMode => no_cmd({ ..model, darkMode: !model.darkMode })
       DismissNotice(notice_id) => no_cmd(dismiss_notice(model, notice_id))
       SetHoveredBox(box_id) => no_cmd({ ..model, hoveredBoxId: box_id })
@@ -214,8 +276,44 @@ fn app_update(
             showBackups: false,
           }),
         )
-      OpenBackups => no_cmd({ ..model, showBackups: true })
+      OpenBackups => no_cmd({ ..model, showBackups: true, showHelp: false })
       CloseBackups => no_cmd({ ..model, showBackups: false })
+      OpenHelp =>
+        no_cmd({
+          ..model,
+          showHelp: true,
+          showBackups: false,
+          showLevelComplete: false,
+          isPlaying: false,
+        })
+      CloseHelp => no_cmd({ ..model, showHelp: false })
+      CloseLevelComplete => no_cmd({ ..model, showLevelComplete: false })
+      AdvanceToNextLevel =>
+        match next_campaign_level(model) {
+          Some(level) =>
+            no_cmd(
+              clear_notice({
+                ..with_live_game(model, reset_level(level)),
+                viewMode: Play,
+                hoveredBoxId: None,
+                showBackups: false,
+                showHelp: false,
+                showLevelComplete: false,
+              }),
+            )
+          None =>
+            no_cmd(
+              clear_notice({
+                ..model,
+                viewMode: Menu,
+                historyIndex: None,
+                isPlaying: false,
+                showBackups: false,
+                showHelp: false,
+                showLevelComplete: false,
+              }),
+            )
+        }
       UndoMove =>
         no_cmd(clear_notice(with_live_game(model, undo(model.gameModel))))
       ResetLevelMsg =>
@@ -357,6 +455,8 @@ fn app_update(
             viewMode: Play,
             hoveredBoxId: None,
             showBackups: false,
+            showHelp: false,
+            showLevelComplete: false,
           }),
         )
       SaveEditorLevel => {
@@ -382,6 +482,8 @@ fn app_update(
                 viewMode: Play,
                 hoveredBoxId: None,
                 showBackups: false,
+                showHelp: false,
+                showLevelComplete: false,
               }),
             )
           }
@@ -391,7 +493,17 @@ fn app_update(
         match find_custom_level(model.customLevels, level_id) {
           Some(level) =>
             no_cmd(
-              clear_notice(set_editor_level({ ..model, viewMode: Edit }, level)),
+              clear_notice(
+                set_editor_level(
+                  {
+                    ..model,
+                    viewMode: Edit,
+                    showHelp: false,
+                    showLevelComplete: false,
+                  },
+                  level,
+                ),
+              ),
             )
           None => show_notice(dispatch, model, Error, "Custom level not found.")
         }

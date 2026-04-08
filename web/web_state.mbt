@@ -90,6 +90,8 @@ priv struct AppModel {
   viewport : @common.Viewport
   hoveredBoxId : String?
   showBackups : Bool
+  showHelp : Bool
+  showLevelComplete : Bool
   darkMode : Bool
   solvedLevels : Map[Int, Bool]
   historyIndex : Int?
@@ -145,6 +147,10 @@ priv enum AppMsg {
   RestoreBackup(Int)
   OpenBackups
   CloseBackups
+  OpenHelp
+  CloseHelp
+  CloseLevelComplete
+  AdvanceToNextLevel
   UndoMove
   ResetLevelMsg
   ExportReplay
@@ -207,8 +213,10 @@ fn initial_app_model() -> AppModel {
     viewport: initial_viewport(),
     hoveredBoxId: None,
     showBackups: false,
+    showHelp: false,
+    showLevelComplete: false,
     darkMode: false,
-    solvedLevels: {},
+    solvedLevels: load_completed_levels(),
     historyIndex: None,
     isPlaying: false,
     nextNoticeId: 0,
@@ -436,6 +444,20 @@ fn is_builtin_level(level_id : Int) -> Bool {
 }
 
 ///|
+fn next_campaign_level(model : AppModel) -> Level? {
+  let mut found_current = false
+  for level in get_levels() {
+    if found_current {
+      return Some(level)
+    }
+    if level.id == model_level_id(model.gameModel) {
+      found_current = true
+    }
+  }
+  None
+}
+
+///|
 fn current_level_name(model : AppModel) -> String {
   let level_id = model_level_id(model.gameModel)
   match find_level(level_id) {
@@ -490,7 +512,8 @@ fn live_move_count(model : AppModel) -> Int {
 fn with_game(model : AppModel, next_game : GameModel) -> AppModel {
   let next_level_id = model_level_id(next_game)
   let level_changed = next_level_id != model_level_id(model.gameModel)
-  let solved_levels = if model_is_solved(next_game) {
+  let solved_levels = if model_is_solved(next_game) &&
+    is_builtin_level(next_level_id) {
     model.solvedLevels..set(next_level_id, true)
   } else {
     model.solvedLevels
@@ -508,6 +531,11 @@ fn with_game(model : AppModel, next_game : GameModel) -> AppModel {
       false
     } else {
       model.isPlaying
+    },
+    showLevelComplete: if level_changed || !model_is_solved(next_game) {
+      false
+    } else {
+      model.showLevelComplete
     },
     showBackups: if level_changed {
       false
