@@ -1,12 +1,22 @@
 ///|
-pub(all) enum Kind {
-  Wall
+pub(all) enum Formula {
   Atom(String)
-  Implication(Kind, Kind)
-  And(Kind, Kind)
-  Neg(Kind)
+  Implication(Formula, Formula)
+  And(Formula, Formula)
+  Neg(Formula)
+} derive(Eq, ToJson, @json.FromJson)
+
+///|
+pub(all) enum ToolToken {
   Pi1
   Pi2
+} derive(Eq, ToJson, @json.FromJson)
+
+///|
+pub(all) enum EntityKind {
+  Wall
+  Term(Formula)
+  Token(ToolToken)
 } derive(Eq, ToJson, @json.FromJson)
 
 ///|
@@ -18,25 +28,49 @@ pub(all) struct Position {
 ///|
 pub(all) struct Box {
   id : String
-  kind : Kind
+  kind : EntityKind
   position : Position
 } derive(ToJson, @json.FromJson, Eq)
 
 ///|
-impl Show for Kind with to_string(self) {
+impl Show for Formula with to_string(self) {
   match self {
-    Kind::Wall => "Wall"
-    Kind::Atom(name) => name
-    Kind::Implication(left, right) => "(\{left} -> \{right})"
-    Kind::And(left, right) => "(\{left} & \{right})"
-    Kind::Pi1 => "π₁"
-    Kind::Pi2 => "π₂"
-    Kind::Neg(i) => "~\{i}"
+    Atom(name) => name
+    Implication(left, right) => "(\{left} -> \{right})"
+    And(left, right) => "(\{left} & \{right})"
+    Neg(inner) => "~\{inner}"
   }
 }
 
 ///|
-impl Show for Kind with output(self, logger) {
+impl Show for Formula with output(self, logger) {
+  logger.write_string(self.to_string())
+}
+
+///|
+impl Show for ToolToken with to_string(self) {
+  match self {
+    Pi1 => "π₁"
+    Pi2 => "π₂"
+  }
+}
+
+///|
+impl Show for ToolToken with output(self, logger) {
+  logger.write_string(self.to_string())
+}
+
+///|
+impl Show for EntityKind with to_string(self) {
+  match self {
+    Wall => "Wall"
+    Term(formula) => formula.to_string()
+    Token(token) => token.to_string()
+  }
+}
+
+///|
+impl Show for EntityKind with output(self, logger) {
   logger.write_string(self.to_string())
 }
 

@@ -193,7 +193,7 @@ fn play_stage(
     style=["grid-template-rows: minmax(0, 1fr) auto;"],
     [
       @html.div(
-        class="flex min-h-0 items-center justify-center overflow-hidden \{board_padding}",
+        class="flex min-h-0 items-center justify-center overflow-visible \{board_padding}",
         board_grid_view(
           play.displayModel,
           model.hoveredBoxId,

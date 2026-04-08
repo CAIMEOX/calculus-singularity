@@ -2,8 +2,9 @@
 using @model {
   type Box,
   type Dim,
+  type EntityKind,
+  type Formula,
   type GameModel,
-  type Kind,
   type Level,
   type Position,
   type Target,
@@ -508,15 +509,15 @@ fn current_or_editor_level(model : AppModel) -> Level {
 }
 
 ///|
-fn selected_kind(editor : EditorModel) -> Kind {
+fn selected_entity_kind(editor : EditorModel) -> EntityKind {
   match editor.builder {
     AtomBuilder =>
-      Atom(if editor.atomName == "" { "?" } else { editor.atomName })
-    Pi1Builder => Pi1
-    Pi2Builder => Pi2
-    AndBuilder => And(Atom("A"), Atom("B"))
-    ImplBuilder => Implication(Atom("P"), Atom("Q"))
-    NegBuilder => Neg(Atom("A"))
+      Term(Atom(if editor.atomName == "" { "?" } else { editor.atomName }))
+    Pi1Builder => Token(Pi1)
+    Pi2Builder => Token(Pi2)
+    AndBuilder => Term(And(Atom("A"), Atom("B")))
+    ImplBuilder => Term(Implication(Atom("P"), Atom("Q")))
+    NegBuilder => Term(Neg(Atom("A")))
   }
 }
 

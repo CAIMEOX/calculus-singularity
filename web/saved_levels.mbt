@@ -1,5 +1,5 @@
 ///|
-const SAVED_LEVELS_STORAGE_KEY = "singularity.saved-levels.v1"
+const SAVED_LEVELS_STORAGE_KEY = "singularity.saved-levels.v2"
 
 ///|
 fn parse_saved_levels(data : String) -> Array[Level] {

@@ -88,387 +88,341 @@ pub fn load_replay(data : String) -> ReplayData? {
 }
 
 ///|
-let levels : Array[Level] = []
-
-///|
-fn construct_level(level : Json) -> Level {
-  try! @json.from_json(level)
+fn pos(x : Int, y : Int) -> Position {
+  { x, y }
 }
 
 ///|
-fn initial_level() -> Unit {
-  let axiom : Json = {
-    "id": 1,
-    "name": "Axiom",
-    "description": "Push Atom A into A's target.",
-    "width": 5,
-    "height": 3,
-    "playerStart": { "x": 0, "y": 1 },
-    "boxes": [
-      { "id": "box_0_0", "kind": "Wall", "position": { "x": 0, "y": 0 } },
-      { "id": "box_1_0", "kind": "Wall", "position": { "x": 1, "y": 0 } },
-      { "id": "box_2_0", "kind": "Wall", "position": { "x": 2, "y": 0 } },
-      { "id": "box_3_0", "kind": "Wall", "position": { "x": 3, "y": 0 } },
-      { "id": "box_4_0", "kind": "Wall", "position": { "x": 4, "y": 0 } },
-      { "id": "box_4_2", "kind": "Wall", "position": { "x": 4, "y": 2 } },
-      { "id": "box_3_2", "kind": "Wall", "position": { "x": 3, "y": 2 } },
-      { "id": "box_0_2", "kind": "Wall", "position": { "x": 0, "y": 2 } },
-      { "id": "box_2_2", "kind": "Wall", "position": { "x": 2, "y": 2 } },
-      { "id": "box_1_2", "kind": "Wall", "position": { "x": 1, "y": 2 } },
-      { "id": "box_1_1", "kind": ["Atom", "A"], "position": { "x": 1, "y": 1 } },
-    ],
-    "targets": [
-      {
-        "id": "target_4_1",
-        "position": { "x": 4, "y": 1 },
-        "requiredKind": ["Atom", "A"],
-      },
-    ],
-  }
-  let introduction_and : Json = {
-    "id": 2,
-    "name": "Axiom of Conjunction",
-    "description": "Push Atom A into Atom B against the wall to form (A ∧ B).",
-    "width": 5,
-    "height": 4,
-    "playerStart": { "x": 2, "y": 2 },
-    "boxes": [
-      { "id": "box_0_0", "kind": "Wall", "position": { "x": 0, "y": 0 } },
-      { "id": "box_1_0", "kind": "Wall", "position": { "x": 1, "y": 0 } },
-      { "id": "box_2_0", "kind": "Wall", "position": { "x": 2, "y": 0 } },
-      { "id": "box_3_0", "kind": "Wall", "position": { "x": 3, "y": 0 } },
-      { "id": "box_4_0", "kind": "Wall", "position": { "x": 4, "y": 0 } },
-      { "id": "box_4_1", "kind": "Wall", "position": { "x": 4, "y": 1 } },
-      { "id": "box_4_2", "kind": "Wall", "position": { "x": 4, "y": 2 } },
-      { "id": "box_4_3", "kind": "Wall", "position": { "x": 4, "y": 3 } },
-      { "id": "box_0_3", "kind": "Wall", "position": { "x": 0, "y": 3 } },
-      { "id": "box_3_3", "kind": "Wall", "position": { "x": 3, "y": 3 } },
-      { "id": "box_1_2", "kind": ["Atom", "A"], "position": { "x": 1, "y": 2 } },
-      { "id": "box_2_1", "kind": ["Atom", "B"], "position": { "x": 2, "y": 1 } },
-    ],
-    "targets": [
-      {
-        "id": "target_3_1",
-        "position": { "x": 3, "y": 1 },
-        "requiredKind": ["And", ["Atom", "A"], ["Atom", "B"]],
-      },
-    ],
-  }
-  let implication_intro : Json = {
-    "id": 3,
-    "name": "Implication",
-    "description": "Use the implication box to derive 'X' from 'A'.",
-    "width": 5,
-    "height": 5,
-    "playerStart": { "x": 0, "y": 0 },
-    "boxes": [
-      {
-        "id": "box_7",
-        "kind": ["Implication", ["Atom", "A"], ["Atom", "X"]],
-        "position": { "x": 1, "y": 2 },
-      },
-      { "id": "box_8", "kind": ["Atom", "A"], "position": { "x": 3, "y": 2 } },
-      { "id": "box_9", "kind": "Wall", "position": { "x": 2, "y": 2 } },
-      { "id": "box_11", "kind": "Wall", "position": { "x": 4, "y": 1 } },
-    ],
-    "targets": [
-      {
-        "id": "target_0",
-        "position": { "x": 2, "y": 1 },
-        "requiredKind": ["Atom", "X"],
-      },
-    ],
-  }
-  let composition : Json = {
-    "id": 4,
-    "name": "Composition",
-    "description": "Implication can be composed!",
-    "width": 6,
-    "height": 5,
-    "playerStart": { "x": 2, "y": 2 },
-    "boxes": [
-      { "id": "box_1", "kind": ["Atom", "A"], "position": { "x": 3, "y": 1 } },
-      {
-        "id": "box_2",
-        "kind": ["Implication", ["Atom", "A"], ["Atom", "B"]],
-        "position": { "x": 1, "y": 2 },
-      },
-      {
-        "id": "box_3",
-        "kind": ["Implication", ["Atom", "B"], ["Atom", "C"]],
-        "position": { "x": 3, "y": 3 },
-      },
-      { "id": "box_22", "kind": "Wall", "position": { "x": 0, "y": 0 } },
-      { "id": "box_24", "kind": "Wall", "position": { "x": 2, "y": 0 } },
-      { "id": "box_28", "kind": "Wall", "position": { "x": 1, "y": 3 } },
-      { "id": "box_31", "kind": "Wall", "position": { "x": 4, "y": 2 } },
-      { "id": "box_33", "kind": "Wall", "position": { "x": 4, "y": 1 } },
-      { "id": "box_37", "kind": "Wall", "position": { "x": 1, "y": 0 } },
-      { "id": "box_38", "kind": "Wall", "position": { "x": 0, "y": 3 } },
-      { "id": "box_40", "kind": "Wall", "position": { "x": 1, "y": 4 } },
-    ],
-    "targets": [
-      {
-        "id": "target_0",
-        "position": { "x": 4, "y": 3 },
-        "requiredKind": ["Atom", "C"],
-      },
-    ],
-  }
-  let maze : Json = {
-    "id": 5,
-    "name": "Maze",
-    "description": "Order does matter",
-    "width": 7,
-    "height": 7,
-    "playerStart": { "x": 5, "y": 3 },
-    "boxes": [
-      { "id": "box_1", "kind": "Wall", "position": { "x": 1, "y": 2 } },
-      { "id": "box_2", "kind": "Wall", "position": { "x": 3, "y": 2 } },
-      {
-        "id": "box_3",
-        "kind": [
-          "Implication",
-          ["Atom", "A"],
-          [
-            "Implication",
-            ["Implication", ["Atom", "A"], ["Atom", "Y"]],
-            ["Atom", "Z"],
-          ],
-        ],
-        "position": { "x": 1, "y": 3 },
-      },
-      {
-        "id": "box_4",
-        "kind": ["Implication", ["Atom", "A"], ["Atom", "Y"]],
-        "position": { "x": 2, "y": 3 },
-      },
-      { "id": "box_5", "kind": ["Atom", "A"], "position": { "x": 4, "y": 3 } },
-      { "id": "box_6", "kind": "Wall", "position": { "x": 3, "y": 4 } },
-      { "id": "box_16", "kind": "Wall", "position": { "x": 0, "y": 3 } },
-      { "id": "box_19", "kind": "Wall", "position": { "x": 0, "y": 5 } },
-      { "id": "box_21", "kind": "Wall", "position": { "x": 0, "y": 4 } },
-      { "id": "box_24", "kind": "Wall", "position": { "x": 1, "y": 1 } },
-      { "id": "box_25", "kind": ["Atom", "Z"], "position": { "x": 2, "y": 4 } },
-      { "id": "box_26", "kind": "Wall", "position": { "x": 2, "y": 0 } },
-      { "id": "box_27", "kind": "Wall", "position": { "x": 3, "y": 1 } },
-      { "id": "box_29", "kind": "Wall", "position": { "x": 1, "y": 0 } },
-      { "id": "box_30", "kind": "Wall", "position": { "x": 3, "y": 0 } },
-      { "id": "box_31", "kind": "Wall", "position": { "x": 0, "y": 2 } },
-      { "id": "box_35", "kind": "Wall", "position": { "x": 5, "y": 4 } },
-      { "id": "box_37", "kind": "Wall", "position": { "x": 5, "y": 6 } },
-      { "id": "box_38", "kind": "Wall", "position": { "x": 4, "y": 6 } },
-      { "id": "box_39", "kind": "Wall", "position": { "x": 3, "y": 6 } },
-      { "id": "box_42", "kind": "Wall", "position": { "x": 0, "y": 6 } },
-      {
-        "id": "box_45",
-        "kind": ["Implication", ["Atom", "A"], ["Atom", "B"]],
-        "position": { "x": 4, "y": 5 },
-      },
-      {
-        "id": "box_46",
-        "kind": ["Implication", ["Atom", "B"], ["Atom", "A"]],
-        "position": { "x": 1, "y": 5 },
-      },
-      { "id": "box_48", "kind": "Wall", "position": { "x": 4, "y": 1 } },
-      { "id": "box_49", "kind": "Wall", "position": { "x": 5, "y": 1 } },
-      { "id": "box_51", "kind": "Wall", "position": { "x": 6, "y": 1 } },
-      { "id": "box_52", "kind": "Wall", "position": { "x": 6, "y": 2 } },
-    ],
-    "targets": [
-      {
-        "id": "target_0",
-        "position": { "x": 2, "y": 1 },
-        "requiredKind": ["Atom", "Z"],
-      },
-    ],
-  }
-  let symmetry : Json = {
-    "id": 6,
-    "name": "Symmetry",
-    "description": "And is not commutative by default.",
-    "width": 8,
-    "height": 7,
-    "playerStart": { "x": 3, "y": 0 },
-    "boxes": [
-      { "id": "box_1", "kind": "Wall", "position": { "x": 0, "y": 2 } },
-      { "id": "box_2", "kind": "Wall", "position": { "x": 1, "y": 2 } },
-      { "id": "box_3", "kind": "Wall", "position": { "x": 2, "y": 2 } },
-      { "id": "box_4", "kind": "Wall", "position": { "x": 4, "y": 2 } },
-      { "id": "box_5", "kind": "Wall", "position": { "x": 5, "y": 2 } },
-      { "id": "box_6", "kind": "Wall", "position": { "x": 6, "y": 2 } },
-      { "id": "box_7", "kind": "Wall", "position": { "x": 7, "y": 2 } },
-      { "id": "box_8", "kind": "Wall", "position": { "x": 4, "y": 4 } },
-      { "id": "box_9", "kind": "Wall", "position": { "x": 4, "y": 3 } },
-      { "id": "box_10", "kind": "Wall", "position": { "x": 2, "y": 3 } },
-      { "id": "box_11", "kind": "Wall", "position": { "x": 2, "y": 4 } },
-      { "id": "box_12", "kind": "Wall", "position": { "x": 2, "y": 5 } },
-      { "id": "box_14", "kind": "Wall", "position": { "x": 4, "y": 5 } },
-      { "id": "box_15", "kind": "Wall", "position": { "x": 3, "y": 6 } },
-      { "id": "box_16", "kind": "Wall", "position": { "x": 2, "y": 6 } },
-      { "id": "box_17", "kind": "Wall", "position": { "x": 4, "y": 6 } },
-      { "id": "box_18", "kind": ["Atom", "A"], "position": { "x": 4, "y": 1 } },
-      { "id": "box_19", "kind": ["Atom", "B"], "position": { "x": 1, "y": 1 } },
-      { "id": "box_20", "kind": ["Atom", "C"], "position": { "x": 6, "y": 1 } },
-      {
-        "id": "box_21",
-        "kind": [
-          "Implication",
-          ["Atom", "Z"],
-          ["And", ["Atom", "A"], ["Atom", "B"]],
-        ],
-        "position": { "x": 2, "y": 1 },
-      },
-      {
-        "id": "box_22",
-        "kind": [
-          "Implication",
-          ["And", ["Atom", "C"], ["And", ["Atom", "B"], ["Atom", "A"]]],
-          ["Atom", "Z"],
-        ],
-        "position": { "x": 5, "y": 1 },
-      },
-    ],
-    "targets": [
-      {
-        "id": "target_0",
-        "position": { "x": 3, "y": 5 },
-        "requiredKind": ["And", ["Atom", "A"], ["Atom", "B"]],
-      },
-    ],
-  }
-  let elimination_and : Json = {
-    "id": 7,
-    "name": "Elimination And",
-    "description": "Extract components from an 'A ∧ B' box.",
-    "width": 6,
-    "height": 6,
-    "playerStart": { "x": 1, "y": 2 },
-    "boxes": [
-      { "id": "box_1", "kind": "Wall", "position": { "x": 0, "y": 0 } },
-      { "id": "box_2", "kind": "Wall", "position": { "x": 1, "y": 0 } },
-      { "id": "box_3", "kind": "Wall", "position": { "x": 2, "y": 0 } },
-      { "id": "box_4", "kind": "Wall", "position": { "x": 3, "y": 0 } },
-      { "id": "box_5", "kind": "Wall", "position": { "x": 4, "y": 0 } },
-      { "id": "box_6", "kind": "Wall", "position": { "x": 5, "y": 0 } },
-      { "id": "box_7", "kind": "Wall", "position": { "x": 5, "y": 1 } },
-      { "id": "box_8", "kind": "Wall", "position": { "x": 5, "y": 2 } },
-      { "id": "box_9", "kind": "Wall", "position": { "x": 5, "y": 4 } },
-      { "id": "box_10", "kind": "Wall", "position": { "x": 5, "y": 3 } },
-      { "id": "box_11", "kind": "Wall", "position": { "x": 5, "y": 5 } },
-      { "id": "box_12", "kind": "Wall", "position": { "x": 4, "y": 5 } },
-      { "id": "box_13", "kind": "Wall", "position": { "x": 3, "y": 5 } },
-      { "id": "box_14", "kind": "Wall", "position": { "x": 2, "y": 5 } },
-      { "id": "box_17", "kind": "Wall", "position": { "x": 0, "y": 4 } },
-      { "id": "box_18", "kind": "Wall", "position": { "x": 0, "y": 3 } },
-      { "id": "box_19", "kind": "Wall", "position": { "x": 0, "y": 2 } },
-      { "id": "box_20", "kind": "Wall", "position": { "x": 0, "y": 1 } },
-      { "id": "box_22", "kind": "Wall", "position": { "x": 3, "y": 2 } },
-      {
-        "id": "box_23",
-        "kind": ["And", ["Atom", "A"], ["Atom", "B"]],
-        "position": { "x": 2, "y": 2 },
-      },
-      { "id": "box_25", "kind": "Pi2", "position": { "x": 3, "y": 3 } },
-      { "id": "box_26", "kind": "Pi1", "position": { "x": 2, "y": 1 } },
-      { "id": "box_27", "kind": "Wall", "position": { "x": 1, "y": 4 } },
-      { "id": "box_28", "kind": "Wall", "position": { "x": 2, "y": 4 } },
-    ],
-    "targets": [
-      {
-        "id": "target_0",
-        "position": { "x": 4, "y": 1 },
-        "requiredKind": ["Atom", "B"],
-      },
-    ],
-  }
-  let assoc : Json = {
-    "id": 8,
-    "name": "Associativity",
-    "description": "Proposition as resource.",
-    "width": 6,
-    "height": 5,
-    "playerStart": { "x": 2, "y": 1 },
-    "boxes": [
-      {
-        "id": "box_2",
-        "kind": ["And", ["And", ["Atom", "A"], ["Atom", "B"]], ["Atom", "C"]],
-        "position": { "x": 2, "y": 2 },
-      },
-      { "id": "box_3", "kind": "Pi1", "position": { "x": 1, "y": 3 } },
-      { "id": "box_4", "kind": "Pi2", "position": { "x": 3, "y": 3 } },
-      { "id": "box_7", "kind": ["Atom", "C"], "position": { "x": 3, "y": 0 } },
-      {
-        "id": "box_8",
-        "kind": ["And", ["And", ["Atom", "A"], ["Atom", "C"]], ["Atom", "B"]],
-        "position": { "x": 1, "y": 0 },
-      },
-      { "id": "box_9", "kind": "Pi1", "position": { "x": 1, "y": 1 } },
-      { "id": "box_14", "kind": "Wall", "position": { "x": 5, "y": 3 } },
-      { "id": "box_15", "kind": "Wall", "position": { "x": 0, "y": 3 } },
-      { "id": "box_16", "kind": "Wall", "position": { "x": 5, "y": 0 } },
-      { "id": "box_17", "kind": "Wall", "position": { "x": 5, "y": 1 } },
-      { "id": "box_18", "kind": "Wall", "position": { "x": 5, "y": 2 } },
-      { "id": "box_19", "kind": "Wall", "position": { "x": 5, "y": 4 } },
-      { "id": "box_20", "kind": "Wall", "position": { "x": 0, "y": 4 } },
-      { "id": "box_22", "kind": "Wall", "position": { "x": 4, "y": 1 } },
-    ],
-    "targets": [
-      {
-        "id": "target_0",
-        "position": { "x": 4, "y": 0 },
-        "requiredKind": [
-          "And",
-          ["Atom", "A"],
-          ["And", ["Atom", "B"], ["Atom", "C"]],
-        ],
-      },
-    ],
-  }
-  let introduction_neg : Json = {
-    "id": 9,
-    "name": "Introduction Negation",
-    "description": "¬ box can be combined with other box.",
-    "width": 4,
-    "height": 4,
-    "playerStart": { "x": 2, "y": 3 },
-    "boxes": [
-      {
-        "id": "box_1",
-        "kind": ["Neg", ["Atom", "?"]],
-        "position": { "x": 1, "y": 1 },
-      },
-      { "id": "box_2", "kind": ["Atom", "A"], "position": { "x": 0, "y": 2 } },
-      { "id": "box_3", "kind": ["Atom", "B"], "position": { "x": 2, "y": 2 } },
-      { "id": "box_10", "kind": "Wall", "position": { "x": 1, "y": 0 } },
-      { "id": "box_11", "kind": "Wall", "position": { "x": 0, "y": 0 } },
-      { "id": "box_12", "kind": ["Atom", "A"], "position": { "x": 2, "y": 1 } },
-      { "id": "box_3_0", "kind": "Wall", "position": { "x": 3, "y": 0 } },
-      { "id": "box_3_1", "kind": "Wall", "position": { "x": 3, "y": 1 } },
-    ],
-    "targets": [
-      {
-        "id": "target_0",
-        "position": { "x": 0, "y": 1 },
-        "requiredKind": ["Neg", ["Atom", "A"]],
-      },
-    ],
-  }
-  levels.push(construct_level(axiom))
-  levels.push(construct_level(introduction_and))
-  levels.push(construct_level(implication_intro))
-  levels.push(construct_level(composition))
-  levels.push(construct_level(maze))
-  levels.push(construct_level(symmetry))
-  levels.push(construct_level(elimination_and))
-  levels.push(construct_level(assoc))
-  levels.push(construct_level(introduction_neg))
+fn atom(name : String) -> Formula {
+  Atom(name)
 }
+
+///|
+fn imp(left : Formula, right : Formula) -> Formula {
+  Implication(left, right)
+}
+
+///|
+fn conj(left : Formula, right : Formula) -> Formula {
+  And(left, right)
+}
+
+///|
+fn neg(inner : Formula) -> Formula {
+  Neg(inner)
+}
+
+///|
+fn wall_box(id : String, x : Int, y : Int) -> Box {
+  { id, kind: Wall, position: pos(x, y) }
+}
+
+///|
+fn term_box(id : String, formula : Formula, x : Int, y : Int) -> Box {
+  { id, kind: Term(formula), position: pos(x, y) }
+}
+
+///|
+fn token_box(id : String, token : ToolToken, x : Int, y : Int) -> Box {
+  { id, kind: Token(token), position: pos(x, y) }
+}
+
+///|
+fn goal(id : String, formula : Formula, x : Int, y : Int) -> Target {
+  { id, position: pos(x, y), requiredKind: Some(Term(formula)) }
+}
+
+///|
+fn level_axiom() -> Level {
+  {
+    id: 1,
+    name: "Axiom",
+    description: "Push Atom A into A's target.",
+    width: 5,
+    height: 3,
+    playerStart: pos(0, 1),
+    boxes: [
+      wall_box("box_0_0", 0, 0),
+      wall_box("box_1_0", 1, 0),
+      wall_box("box_2_0", 2, 0),
+      wall_box("box_3_0", 3, 0),
+      wall_box("box_4_0", 4, 0),
+      wall_box("box_4_2", 4, 2),
+      wall_box("box_3_2", 3, 2),
+      wall_box("box_0_2", 0, 2),
+      wall_box("box_2_2", 2, 2),
+      wall_box("box_1_2", 1, 2),
+      term_box("box_1_1", atom("A"), 1, 1),
+    ],
+    targets: [goal("target_4_1", atom("A"), 4, 1)],
+  }
+}
+
+///|
+fn level_introduction_and() -> Level {
+  {
+    id: 2,
+    name: "Axiom of Conjunction",
+    description: "Push Atom A into Atom B against the wall to form (A ∧ B).",
+    width: 5,
+    height: 4,
+    playerStart: pos(2, 2),
+    boxes: [
+      wall_box("box_0_0", 0, 0),
+      wall_box("box_1_0", 1, 0),
+      wall_box("box_2_0", 2, 0),
+      wall_box("box_3_0", 3, 0),
+      wall_box("box_4_0", 4, 0),
+      wall_box("box_4_1", 4, 1),
+      wall_box("box_4_2", 4, 2),
+      wall_box("box_4_3", 4, 3),
+      wall_box("box_0_3", 0, 3),
+      wall_box("box_3_3", 3, 3),
+      term_box("box_1_2", atom("A"), 1, 2),
+      term_box("box_2_1", atom("B"), 2, 1),
+    ],
+    targets: [goal("target_3_1", conj(atom("A"), atom("B")), 3, 1)],
+  }
+}
+
+///|
+fn level_implication() -> Level {
+  {
+    id: 3,
+    name: "Implication",
+    description: "Use the implication box to derive 'X' from 'A'.",
+    width: 5,
+    height: 5,
+    playerStart: pos(0, 0),
+    boxes: [
+      term_box("box_7", imp(atom("A"), atom("X")), 1, 2),
+      term_box("box_8", atom("A"), 3, 2),
+      wall_box("box_9", 2, 2),
+      wall_box("box_11", 4, 1),
+    ],
+    targets: [goal("target_0", atom("X"), 2, 1)],
+  }
+}
+
+///|
+fn level_composition() -> Level {
+  {
+    id: 4,
+    name: "Composition",
+    description: "Implication can be composed!",
+    width: 6,
+    height: 5,
+    playerStart: pos(2, 2),
+    boxes: [
+      term_box("box_1", atom("A"), 3, 1),
+      term_box("box_2", imp(atom("A"), atom("B")), 1, 2),
+      term_box("box_3", imp(atom("B"), atom("C")), 3, 3),
+      wall_box("box_22", 0, 0),
+      wall_box("box_24", 2, 0),
+      wall_box("box_28", 1, 3),
+      wall_box("box_31", 4, 2),
+      wall_box("box_33", 4, 1),
+      wall_box("box_37", 1, 0),
+      wall_box("box_38", 0, 3),
+      wall_box("box_40", 1, 4),
+    ],
+    targets: [goal("target_0", atom("C"), 4, 3)],
+  }
+}
+
+///|
+fn level_maze() -> Level {
+  let a = atom("A")
+  let y = atom("Y")
+  let z = atom("Z")
+  {
+    id: 5,
+    name: "Maze",
+    description: "Order does matter",
+    width: 7,
+    height: 7,
+    playerStart: pos(5, 3),
+    boxes: [
+      wall_box("box_1", 1, 2),
+      wall_box("box_2", 3, 2),
+      term_box("box_3", imp(a, imp(imp(a, y), z)), 1, 3),
+      term_box("box_4", imp(a, y), 2, 3),
+      term_box("box_5", a, 4, 3),
+      wall_box("box_6", 3, 4),
+      wall_box("box_16", 0, 3),
+      wall_box("box_19", 0, 5),
+      wall_box("box_21", 0, 4),
+      wall_box("box_24", 1, 1),
+      term_box("box_25", z, 2, 4),
+      wall_box("box_26", 2, 0),
+      wall_box("box_27", 3, 1),
+      wall_box("box_29", 1, 0),
+      wall_box("box_30", 3, 0),
+      wall_box("box_31", 0, 2),
+      wall_box("box_35", 5, 4),
+      wall_box("box_37", 5, 6),
+      wall_box("box_38", 4, 6),
+      wall_box("box_39", 3, 6),
+      wall_box("box_42", 0, 6),
+      term_box("box_45", imp(a, atom("B")), 4, 5),
+      term_box("box_46", imp(atom("B"), a), 1, 5),
+      wall_box("box_48", 4, 1),
+      wall_box("box_49", 5, 1),
+      wall_box("box_51", 6, 1),
+      wall_box("box_52", 6, 2),
+    ],
+    targets: [goal("target_0", z, 2, 1)],
+  }
+}
+
+///|
+fn level_symmetry() -> Level {
+  let a = atom("A")
+  let b = atom("B")
+  let c = atom("C")
+  let z = atom("Z")
+  {
+    id: 6,
+    name: "Symmetry",
+    description: "And is not commutative by default.",
+    width: 8,
+    height: 7,
+    playerStart: pos(3, 0),
+    boxes: [
+      wall_box("box_1", 0, 2),
+      wall_box("box_2", 1, 2),
+      wall_box("box_3", 2, 2),
+      wall_box("box_4", 4, 2),
+      wall_box("box_5", 5, 2),
+      wall_box("box_6", 6, 2),
+      wall_box("box_7", 7, 2),
+      wall_box("box_8", 4, 4),
+      wall_box("box_9", 4, 3),
+      wall_box("box_10", 2, 3),
+      wall_box("box_11", 2, 4),
+      wall_box("box_12", 2, 5),
+      wall_box("box_14", 4, 5),
+      wall_box("box_15", 3, 6),
+      wall_box("box_16", 2, 6),
+      wall_box("box_17", 4, 6),
+      term_box("box_18", a, 4, 1),
+      term_box("box_19", b, 1, 1),
+      term_box("box_20", c, 6, 1),
+      term_box("box_21", imp(z, conj(a, b)), 2, 1),
+      term_box("box_22", imp(conj(c, conj(b, a)), z), 5, 1),
+    ],
+    targets: [goal("target_0", conj(a, b), 3, 5)],
+  }
+}
+
+///|
+fn level_elimination_and() -> Level {
+  {
+    id: 7,
+    name: "Elimination And",
+    description: "Extract components from an 'A ∧ B' box.",
+    width: 6,
+    height: 6,
+    playerStart: pos(1, 2),
+    boxes: [
+      wall_box("box_1", 0, 0),
+      wall_box("box_2", 1, 0),
+      wall_box("box_3", 2, 0),
+      wall_box("box_4", 3, 0),
+      wall_box("box_5", 4, 0),
+      wall_box("box_6", 5, 0),
+      wall_box("box_7", 5, 1),
+      wall_box("box_8", 5, 2),
+      wall_box("box_9", 5, 4),
+      wall_box("box_10", 5, 3),
+      wall_box("box_11", 5, 5),
+      wall_box("box_12", 4, 5),
+      wall_box("box_13", 3, 5),
+      wall_box("box_14", 2, 5),
+      wall_box("box_17", 0, 4),
+      wall_box("box_18", 0, 3),
+      wall_box("box_19", 0, 2),
+      wall_box("box_20", 0, 1),
+      wall_box("box_22", 3, 2),
+      term_box("box_23", conj(atom("A"), atom("B")), 2, 2),
+      token_box("box_25", Pi2, 3, 3),
+      token_box("box_26", Pi1, 2, 1),
+      wall_box("box_27", 1, 4),
+      wall_box("box_28", 2, 4),
+    ],
+    targets: [goal("target_0", atom("B"), 4, 1)],
+  }
+}
+
+///|
+fn level_assoc() -> Level {
+  let a = atom("A")
+  let b = atom("B")
+  let c = atom("C")
+  {
+    id: 8,
+    name: "Associativity",
+    description: "Proposition as resource.",
+    width: 6,
+    height: 5,
+    playerStart: pos(2, 1),
+    boxes: [
+      term_box("box_2", conj(conj(a, b), c), 2, 2),
+      token_box("box_3", Pi1, 1, 3),
+      token_box("box_4", Pi2, 3, 3),
+      term_box("box_7", c, 3, 0),
+      term_box("box_8", conj(conj(a, c), b), 1, 0),
+      token_box("box_9", Pi1, 1, 1),
+      wall_box("box_14", 5, 3),
+      wall_box("box_15", 0, 3),
+      wall_box("box_16", 5, 0),
+      wall_box("box_17", 5, 1),
+      wall_box("box_18", 5, 2),
+      wall_box("box_19", 5, 4),
+      wall_box("box_20", 0, 4),
+      wall_box("box_22", 4, 1),
+    ],
+    targets: [goal("target_0", conj(a, conj(b, c)), 4, 0)],
+  }
+}
+
+///|
+fn level_introduction_neg() -> Level {
+  {
+    id: 9,
+    name: "Introduction Negation",
+    description: "¬ box can be combined with other box.",
+    width: 4,
+    height: 4,
+    playerStart: pos(2, 3),
+    boxes: [
+      term_box("box_1", neg(atom("?")), 1, 1),
+      term_box("box_2", atom("A"), 0, 2),
+      term_box("box_3", atom("B"), 2, 2),
+      wall_box("box_10", 1, 0),
+      wall_box("box_11", 0, 0),
+      term_box("box_12", atom("A"), 2, 1),
+      wall_box("box_3_0", 3, 0),
+      wall_box("box_3_1", 3, 1),
+    ],
+    targets: [goal("target_0", neg(atom("A")), 0, 1)],
+  }
+}
+
+///|
+let levels : Array[Level] = [
+  level_axiom(),
+  level_introduction_and(),
+  level_implication(),
+  level_composition(),
+  level_maze(),
+  level_symmetry(),
+  level_elimination_and(),
+  level_assoc(),
+  level_introduction_neg(),
+]
 
 ///|
 pub fn get_levels() -> Array[Level] {
-  if levels.length() == 0 {
-    initial_level()
-  }
   levels
 }

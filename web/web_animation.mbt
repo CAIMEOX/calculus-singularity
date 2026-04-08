@@ -48,14 +48,14 @@ priv struct BoardTarget {
   id : String
   x : Int
   y : Int
-  kind : Kind?
+  kind : EntityKind?
   isPlayer : Bool
 }
 
 ///|
 priv struct MergeSource {
   id : String
-  kind : Kind
+  kind : EntityKind
   x : Int
   y : Int
 }
@@ -75,7 +75,7 @@ priv struct BoardRenderPiece {
   id : String
   x : Int
   y : Int
-  kind : Kind?
+  kind : EntityKind?
   isPlayer : Bool
   hovered : Bool
   translateX : Double
@@ -87,7 +87,7 @@ priv struct BoardRenderPiece {
 ///|
 priv struct BoardRenderGhost {
   id : String
-  kind : Kind
+  kind : EntityKind
   x : Int
   y : Int
   translateX : Double
@@ -98,7 +98,7 @@ priv struct BoardRenderGhost {
 }
 
 ///|
-fn is_movable_kind(kind : Kind) -> Bool {
+fn is_movable_kind(kind : EntityKind) -> Bool {
   match kind {
     Wall => false
     _ => true

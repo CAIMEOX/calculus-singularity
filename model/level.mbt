@@ -132,7 +132,7 @@ pub fn Level::update_cell(
   level : Level,
   pos : Position,
   tool : Tool,
-  selected_kind : Kind,
+  selected_piece : EntityKind,
 ) -> Level {
   match tool {
     Player => { ..level, playerStart: pos }
@@ -140,7 +140,7 @@ pub fn Level::update_cell(
       let boxes = level.boxes.filter(b => b.position != pos)
       boxes.push({
         id: "box_\{pos.x}_\{pos.y}",
-        kind: selected_kind,
+        kind: selected_piece,
         position: pos,
       })
       { ..level, boxes, }
@@ -163,7 +163,7 @@ pub fn Level::update_cell(
       targets.push({
         id: "target_\{pos.x}_\{pos.y}",
         position: pos,
-        requiredKind: Some(selected_kind),
+        requiredKind: Some(selected_piece),
       })
       { ..level, targets, }
     }

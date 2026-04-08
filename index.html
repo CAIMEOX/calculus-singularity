@@ -132,7 +132,15 @@
       .board-entity-slot--ghost {
         pointer-events: none;
       }
+      .board-entity-anchor {
+        position: absolute;
+        inset: 0;
+      }
       .board-entity-motion {
+        will-change: transform;
+        transform-origin: center center;
+      }
+      .board-entity-scale {
         will-change: transform;
         transform-origin: center center;
       }
@@ -143,6 +151,48 @@
       .dark .board-merge-ghost {
         mix-blend-mode: screen;
         filter: saturate(0.88);
+      }
+      .board-hover-popup {
+        pointer-events: none;
+        position: absolute;
+        z-index: 40;
+        max-width: min(18rem, 44vw);
+        min-width: 8rem;
+        left: 50%;
+        bottom: calc(100% + 0.45rem);
+        transform: translateX(-18%);
+        animation: board-hover-popup-in 120ms ease-out;
+      }
+      .board-hover-popup__chrome {
+        border: 1px solid #2d261f;
+        background: rgba(255, 252, 247, 0.97);
+        box-shadow: 0 10px 28px rgba(31, 23, 17, 0.24);
+      }
+      .dark .board-hover-popup__chrome {
+        border-color: #d9c8b2;
+        background: rgba(18, 16, 13, 0.97);
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
+      }
+      .board-hover-popup__formula {
+        padding: 0.55rem 0.72rem;
+        color: #171311;
+        font-family: "STIX Two Text", "Times New Roman", serif;
+        font-size: clamp(0.88rem, 1.35vw, 1rem);
+        line-height: 1.35;
+        white-space: normal;
+      }
+      .dark .board-hover-popup__formula {
+        color: #f5eee5;
+      }
+      @keyframes board-hover-popup-in {
+        from {
+          opacity: 0;
+          transform: translateX(-18%) translateY(4px);
+        }
+        to {
+          opacity: 1;
+          transform: translateX(-18%) translateY(0);
+        }
       }
       .board-cell {
         position: relative;

@@ -325,7 +325,7 @@ fn app_update(
               level,
               pos,
               model.editor.tool,
-              selected_kind(model.editor),
+              selected_entity_kind(model.editor),
             )
           }),
         )

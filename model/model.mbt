@@ -43,7 +43,7 @@ struct Snapshot {
 pub(all) struct Target {
   id : String
   position : Position
-  requiredKind : Kind?
+  requiredKind : EntityKind?
 } derive(Eq, ToJson, @json.FromJson)
 
 ///|
@@ -128,16 +128,26 @@ fn scan_blocked(
 }
 
 ///|
-pub fn compose_kinds(pusher : Kind, pushee : Kind) -> Kind? {
+pub fn compose_entities(
+  pusher : EntityKind,
+  pushee : EntityKind,
+) -> EntityKind? {
   match (pusher, pushee) {
-    (Pi1, And(l, _)) | (And(l, _), Pi1) => Some(l)
-    (Pi2, And(_, r)) | (And(_, r), Pi2) => Some(r)
-    (Implication(l, r), k) if l == k => Some(r)
-    (k, Implication(l, r)) if l == k => Some(r)
-    (Implication(x, y), Implication(a, b)) if y == a => Some(Implication(x, b))
+    (Token(Pi1), Term(And(left, _))) | (Term(And(left, _)), Token(Pi1)) =>
+      Some(Term(left))
+    (Token(Pi2), Term(And(_, right))) | (Term(And(_, right)), Token(Pi2)) =>
+      Some(Term(right))
+    (Term(Implication(left, right)), Term(formula)) if left == formula =>
+      Some(Term(right))
+    (Term(formula), Term(Implication(left, right))) if left == formula =>
+      Some(Term(right))
+    (Term(Implication(source, middle)), Term(Implication(target, result))) if middle ==
+      target => Some(Term(Implication(source, result)))
     (Wall, _) | (_, Wall) => None
-    (Neg(Atom("?")), k) | (k, Neg(Atom("?"))) => Some(Neg(k))
-    (x, y) => Some(And(x, y))
+    (Term(Neg(Atom("?"))), Term(formula))
+    | (Term(formula), Term(Neg(Atom("?")))) => Some(Term(Neg(formula)))
+    (Term(left), Term(right)) => Some(Term(And(left, right)))
+    _ => None
   }
 }
 
@@ -250,7 +260,7 @@ fn GameModel::squish(
   guard chain.length() >= 2 else { model }
   let pusher_box = chain[0]
   let pushee_box = chain[1]
-  let new_kind = compose_kinds(pusher_box.kind, pushee_box.kind)
+  let new_kind = compose_entities(pusher_box.kind, pushee_box.kind)
   match new_kind {
     None => model
     Some(k) => {

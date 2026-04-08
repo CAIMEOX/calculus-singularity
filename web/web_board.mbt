@@ -8,30 +8,30 @@ priv struct BoardLookup {
 }
 
 ///|
-fn kind_badge(kind : Kind, compact? : Bool = false) -> @html.Html {
+fn entity_badge(kind : EntityKind, compact? : Bool = false) -> @html.Html {
   if compact {
-    @html.span(class=kind_symbol_class(kind), kind_symbol(kind))
+    @html.span(class=entity_symbol_class(kind), entity_symbol(kind))
   } else {
-    @html.span(class=kind_pill_class(kind), kind_text(kind))
+    @html.span(class=entity_pill_class(kind), entity_text(kind))
   }
 }
 
 ///|
-fn kind_symbol(kind : Kind) -> String {
+fn entity_symbol(kind : EntityKind) -> String {
   match kind {
     Wall => ""
-    Atom(name) => name
-    Implication(_, _) => "→"
-    And(_, _) => "∧"
-    Neg(_) => "¬"
-    Pi1 => "π₁"
-    Pi2 => "π₂"
+    Term(Atom(name)) => name
+    Term(Implication(_, _)) => "→"
+    Term(And(_, _)) => "∧"
+    Term(Neg(_)) => "¬"
+    Token(Pi1) => "π₁"
+    Token(Pi2) => "π₂"
   }
 }
 
 ///|
-fn kind_precedence(kind : Kind) -> Int {
-  match kind {
+fn formula_precedence(formula : Formula) -> Int {
+  match formula {
     Implication(_, _) => 10
     And(_, _) => 20
     Neg(_) => 30
@@ -40,8 +40,8 @@ fn kind_precedence(kind : Kind) -> Int {
 }
 
 ///|
-fn maybe_wrap(text : String, kind : Kind, outer_prec : Int) -> String {
-  if kind_precedence(kind) < outer_prec {
+fn maybe_wrap(text : String, formula : Formula, outer_prec : Int) -> String {
+  if formula_precedence(formula) < outer_prec {
     "(\{text})"
   } else {
     text
@@ -49,75 +49,78 @@ fn maybe_wrap(text : String, kind : Kind, outer_prec : Int) -> String {
 }
 
 ///|
-fn kind_text_prec(kind : Kind, outer_prec : Int) -> String {
-  match kind {
-    Wall => "Wall"
+fn formula_text_prec(formula : Formula, outer_prec : Int) -> String {
+  match formula {
     Atom(name) => name
-    Pi1 => "π₁"
-    Pi2 => "π₂"
-    Neg(inner) => maybe_wrap("¬\{kind_text_prec(inner, 31)}", kind, outer_prec)
+    Neg(inner) =>
+      maybe_wrap("¬\{formula_text_prec(inner, 31)}", formula, outer_prec)
     And(left, right) =>
       maybe_wrap(
-        "\{kind_text_prec(left, 20)} ∧ \{kind_text_prec(right, 20)}",
-        kind,
+        "\{formula_text_prec(left, 20)} ∧ \{formula_text_prec(right, 20)}",
+        formula,
         outer_prec,
       )
     Implication(left, right) =>
       maybe_wrap(
-        "\{kind_text_prec(left, 11)} → \{kind_text_prec(right, 10)}",
-        kind,
+        "\{formula_text_prec(left, 11)} → \{formula_text_prec(right, 10)}",
+        formula,
         outer_prec,
       )
   }
 }
 
 ///|
-fn kind_text(kind : Kind) -> String {
-  kind_text_prec(kind, 0)
+fn entity_text(kind : EntityKind) -> String {
+  match kind {
+    Wall => "Wall"
+    Term(formula) => formula_text_prec(formula, 0)
+    Token(Pi1) => "π₁"
+    Token(Pi2) => "π₂"
+  }
 }
 
 ///|
-fn kind_symbol_class(kind : Kind) -> String {
+fn entity_symbol_class(kind : EntityKind) -> String {
   let size_class = match kind {
-    Atom(name) if name.length() > 1 => "board-kind-symbol--wide"
-    Pi1 | Pi2 => "board-kind-symbol--wide"
+    Term(Atom(name)) if name.length() > 1 => "board-kind-symbol--wide"
+    Token(Pi1) | Token(Pi2) => "board-kind-symbol--wide"
     _ => "board-kind-symbol--single"
   }
   let tone_class = match kind {
     Wall => "board-kind-symbol--wall"
-    Atom(_) => "board-kind-symbol--atom"
-    Implication(_, _) => "board-kind-symbol--implication"
-    And(_, _) => "board-kind-symbol--and"
-    Neg(_) => "board-kind-symbol--neg"
-    Pi1 => "board-kind-symbol--pi1"
-    Pi2 => "board-kind-symbol--pi2"
+    Term(Atom(_)) => "board-kind-symbol--atom"
+    Term(Implication(_, _)) => "board-kind-symbol--implication"
+    Term(And(_, _)) => "board-kind-symbol--and"
+    Term(Neg(_)) => "board-kind-symbol--neg"
+    Token(Pi1) => "board-kind-symbol--pi1"
+    Token(Pi2) => "board-kind-symbol--pi2"
   }
   "board-kind-symbol \{size_class} \{tone_class}"
 }
 
 ///|
-fn kind_pill_class(kind : Kind) -> String {
+fn entity_pill_class(kind : EntityKind) -> String {
   let tone_class = match kind {
     Wall => "logic-kind-pill--wall"
-    Atom(_) => "logic-kind-pill--atom"
-    Implication(_, _) => "logic-kind-pill--implication"
-    And(_, _) => "logic-kind-pill--and"
-    Neg(_) => "logic-kind-pill--neg"
-    Pi1 => "logic-kind-pill--pi1"
-    Pi2 => "logic-kind-pill--pi2"
+    Term(Atom(_)) => "logic-kind-pill--atom"
+    Term(Implication(_, _)) => "logic-kind-pill--implication"
+    Term(And(_, _)) => "logic-kind-pill--and"
+    Term(Neg(_)) => "logic-kind-pill--neg"
+    Token(Pi1) => "logic-kind-pill--pi1"
+    Token(Pi2) => "logic-kind-pill--pi2"
   }
   "logic-kind-pill \{tone_class}"
 }
 
 ///|
-fn crate_class(kind : Kind, hovered : Bool) -> String {
+fn crate_class(kind : EntityKind, hovered : Bool) -> String {
   let tone_class = match kind {
-    Atom(_) => "board-crate--atom"
-    Implication(_, _) => "board-crate--implication"
-    And(_, _) => "board-crate--and"
-    Neg(_) => "board-crate--neg"
-    Pi1 => "board-crate--pi1"
-    Pi2 => "board-crate--pi2"
+    Term(Atom(_)) => "board-crate--atom"
+    Term(Implication(_, _)) => "board-crate--implication"
+    Term(And(_, _)) => "board-crate--and"
+    Term(Neg(_)) => "board-crate--neg"
+    Token(Pi1) => "board-crate--pi1"
+    Token(Pi2) => "board-crate--pi2"
     Wall => "board-crate--wall"
   }
   if hovered {
@@ -128,7 +131,7 @@ fn crate_class(kind : Kind, hovered : Bool) -> String {
 }
 
 ///|
-fn is_wall_kind(kind : Kind) -> Bool {
+fn is_wall_kind(kind : EntityKind) -> Bool {
   match kind {
     Wall => true
     _ => false
@@ -214,8 +217,13 @@ fn cell_floor_class(target : Target?) -> String {
 }
 
 ///|
-fn board_entity_transform(piece : BoardRenderPiece) -> String {
-  "transform: translate(\{piece.translateX}%, \{piece.translateY}%) scale(\{piece.scaleX}, \{piece.scaleY});"
+fn board_entity_translate(piece : BoardRenderPiece) -> String {
+  "transform: translate(\{piece.translateX}%, \{piece.translateY}%);"
+}
+
+///|
+fn board_entity_scale(piece : BoardRenderPiece) -> String {
+  "transform: scale(\{piece.scaleX}, \{piece.scaleY});"
 }
 
 ///|
@@ -239,20 +247,40 @@ fn board_ghost_slot_style(ghost : BoardRenderGhost) -> Array[String] {
 }
 
 ///|
+fn board_hover_popup(piece : BoardRenderPiece, kind : EntityKind) -> @html.Html {
+  if piece.hovered {
+    @html.div(class="board-hover-popup", [
+      @html.div(class="board-hover-popup__chrome", [
+        @html.div(class="board-hover-popup__formula", entity_text(kind)),
+      ]),
+    ])
+  } else {
+    @html.nothing
+  }
+}
+
+///|
 fn board_entity_view(
   piece : BoardRenderPiece,
   dispatch : @rabbita.Dispatch[AppMsg],
 ) -> @html.Html {
-  let motion_style = [board_entity_transform(piece)]
+  let translate_style = [board_entity_translate(piece)]
+  let scale_style = [board_entity_scale(piece)]
   if piece.isPlayer {
     @html.div(
       class="board-entity-slot board-entity-slot--player",
       style=board_entity_slot_style(piece),
       [
         @html.div(
-          class="player-marker board-entity-motion",
-          style=motion_style,
-          @html.span(class="player-symbol", "λ"),
+          class="board-entity-anchor board-entity-motion",
+          style=translate_style,
+          [
+            @html.div(
+              class="player-marker board-entity-scale",
+              style=scale_style,
+              @html.span(class="player-symbol", "λ"),
+            ),
+          ],
         ),
       ],
     )
@@ -266,10 +294,17 @@ fn board_entity_view(
       .on_mouseleave(_ => dispatch(SetHoveredBox(None)))
     @html.div(class="board-entity-slot", style=board_entity_slot_style(piece), [
       @html.div(
-        class="\{crate_class(kind, piece.hovered)} board-entity-motion",
-        style=motion_style,
-        attrs~,
-        kind_badge(kind, compact=true),
+        class="board-entity-anchor board-entity-motion",
+        style=translate_style,
+        [
+          @html.div(
+            class="\{crate_class(kind, piece.hovered)} board-entity-scale",
+            style=scale_style,
+            attrs~,
+            entity_badge(kind, compact=true),
+          ),
+          board_hover_popup(piece, kind),
+        ],
       ),
     ])
   }
@@ -284,7 +319,7 @@ fn board_ghost_view(ghost : BoardRenderGhost) -> @html.Html {
       @html.div(
         class="\{crate_class(ghost.kind, false)} board-entity-motion board-merge-ghost",
         style=[board_ghost_transform(ghost)],
-        kind_badge(ghost.kind, compact=true),
+        entity_badge(ghost.kind, compact=true),
       ),
     ],
   )
@@ -347,7 +382,7 @@ fn board_grid_view(
               cell_children.push(
                 @html.div(
                   class="board-target-preview pointer-events-none",
-                  kind_badge(kind, compact=true),
+                  entity_badge(kind, compact=true),
                 ),
               )
             None =>
@@ -414,7 +449,7 @@ fn board_sidebar_terms(
         class=row_class,
         @html.p(
           class="text-sm font-medium text-stone-900 dark:text-stone-100",
-          kind_text(box.kind),
+          entity_text(box.kind),
         ),
       )
     })
@@ -440,7 +475,7 @@ fn board_sidebar_goals(game : GameModel) -> @html.Html {
       class="space-y-2",
       model_targets(game).map(target => {
         let goal_text = match target.requiredKind {
-          Some(kind) => kind_text(kind)
+          Some(kind) => entity_text(kind)
           None => "Any term"
         }
         @html.div(
@@ -523,7 +558,7 @@ fn editor_grid_view(
               cell_children.push(
                 @html.div(
                   class="board-target-preview pointer-events-none",
-                  kind_badge(kind, compact=true),
+                  entity_badge(kind, compact=true),
                 ),
               )
             None => ()
@@ -538,7 +573,7 @@ fn editor_grid_view(
             crate_class(b.kind, false)
           }
           cell_children.push(
-            @html.div(class=box_class, kind_badge(b.kind, compact=true)),
+            @html.div(class=box_class, entity_badge(b.kind, compact=true)),
           )
         }
         None => ()
@@ -579,7 +614,7 @@ fn editor_sidebar(
 ) -> @html.Html {
   let editor = model.editor
   let level = editor.level
-  let kind = selected_kind(editor)
+  let piece = selected_entity_kind(editor)
   @html.div(class="w-full space-y-6 lg:max-w-sm", [
     @html.div(
       class="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm dark:border-stone-800 dark:bg-stone-900",
@@ -784,12 +819,12 @@ fn editor_sidebar(
           [
             @html.p(
               class="mb-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-500",
-              "Selected Kind",
+              "Selected Piece",
             ),
-            kind_badge(kind),
+            entity_badge(piece),
             @html.p(
               class="mt-3 text-xs leading-6 text-stone-500",
-              "Targets and boxes use the selected kind. Walls ignore this config.",
+              "Targets and boxes use the selected piece. Walls ignore this config.",
             ),
           ],
         ),
