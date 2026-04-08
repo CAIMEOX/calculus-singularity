@@ -362,6 +362,63 @@ fn derive_play_view(model : AppModel) -> PlayViewData {
 }
 
 ///|
+fn derive_editor_board_fit(model : AppModel) -> BoardFit {
+  let viewport = model.viewport
+  let is_wide = viewport.width >= 1280
+  let chrome_x = if viewport.width >= 1024 {
+    72
+  } else if viewport.width >= 768 {
+    52
+  } else {
+    28
+  }
+  let main_width = @cmp.minimum(viewport.width - chrome_x, 1520)
+  let board_column_width = if is_wide {
+    main_width - 320 - 20
+  } else {
+    main_width
+  }
+  let horizontal_budget_padding = if viewport.width >= 768 { 120 } else { 64 }
+  let width_cap = if is_wide {
+    820
+  } else if viewport.width >= 1024 {
+    760
+  } else if viewport.width >= 768 {
+    680
+  } else {
+    560
+  }
+  let board_width_budget = @cmp.minimum(
+    @cmp.maximum(board_column_width - horizontal_budget_padding, 240),
+    width_cap,
+  )
+  let vertical_reserved = if viewport.width >= 1024 {
+    320
+  } else if viewport.width >= 768 {
+    286
+  } else {
+    244
+  }
+  let height_cap = if viewport.height >= 920 {
+    620
+  } else if viewport.height >= 780 {
+    560
+  } else {
+    480
+  }
+  let board_height_budget = @cmp.minimum(
+    @cmp.maximum(viewport.height - vertical_reserved, 260),
+    height_cap,
+  )
+  fit_board(
+    model.editor.level.width,
+    model.editor.level.height,
+    board_width_budget,
+    board_height_budget,
+  )
+}
+
+///|
 fn find_level(level_id : Int) -> Level? {
   let levels = get_levels()
   match levels.search_by(level => level.id == level_id) {

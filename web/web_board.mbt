@@ -485,19 +485,33 @@ fn editor_tool_label(tool : Tool) -> String {
 }
 
 ///|
+fn editor_tool_symbol(tool : Tool) -> String {
+  match tool {
+    WallTool => "■"
+    Player => "λ"
+    Target => "◎"
+    Box => "□"
+    Eraser => "×"
+  }
+}
+
+///|
 fn editor_tool_button(
   dispatch : @rabbita.Dispatch[AppMsg],
   tool : Tool,
   current : Tool,
-  label : String,
-  tone : String,
 ) -> @html.Html {
   let class_name = if tool == current {
-    "rounded-xl px-3 py-3 text-xs font-bold uppercase tracking-[0.2em] text-white shadow-sm \{tone}"
+    "flex aspect-square items-center justify-center border border-stone-900 bg-stone-900 text-2xl text-white dark:border-stone-100 dark:bg-stone-100 dark:text-stone-900"
   } else {
-    "rounded-xl border border-stone-200 bg-white px-3 py-3 text-xs font-semibold uppercase tracking-[0.2em] text-stone-600 transition hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300"
+    "flex aspect-square items-center justify-center border border-stone-300/70 bg-white/70 text-2xl text-stone-700 transition hover:border-stone-900 hover:text-stone-900 dark:border-stone-700 dark:bg-stone-900/50 dark:text-stone-300 dark:hover:border-stone-100 dark:hover:text-stone-100"
   }
-  @html.button(class=class_name, on_click=dispatch(EditorSetTool(tool)), label)
+  @html.button(
+    class=class_name,
+    title=editor_tool_label(tool),
+    on_click=dispatch(EditorSetTool(tool)),
+    @html.span(class="display-font leading-none", editor_tool_symbol(tool)),
+  )
 }
 
 ///|
@@ -507,16 +521,97 @@ fn editor_grid_button(
   label : String,
 ) -> @html.Html {
   @html.button(
-    class="rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-stone-700 transition hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200",
+    class="border border-stone-300/70 bg-white/60 px-3 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-stone-700 transition hover:border-stone-900 hover:text-stone-900 dark:border-stone-700 dark:bg-stone-900/40 dark:text-stone-200 dark:hover:border-stone-100 dark:hover:text-stone-100",
     on_click=dispatch(msg),
     label,
   )
 }
 
 ///|
+fn editor_builder_symbol(
+  editor : EditorModel,
+  builder : EditorBuilder,
+) -> String {
+  match builder {
+    AtomBuilder => if editor.atomName == "" { "A" } else { editor.atomName }
+    Pi1Builder => "π₁"
+    Pi2Builder => "π₂"
+    AndBuilder => "∧"
+    ImplBuilder => "→"
+    NegBuilder => "¬"
+  }
+}
+
+///|
+fn editor_builder_name(builder : EditorBuilder) -> String {
+  match builder {
+    AtomBuilder => "Atom"
+    Pi1Builder => "π₁"
+    Pi2Builder => "π₂"
+    AndBuilder => "And"
+    ImplBuilder => "Implication"
+    NegBuilder => "Negation"
+  }
+}
+
+///|
+fn editor_builder_value(builder : EditorBuilder) -> String {
+  match builder {
+    AtomBuilder => "atom"
+    Pi1Builder => "pi1"
+    Pi2Builder => "pi2"
+    AndBuilder => "and"
+    ImplBuilder => "impl"
+    NegBuilder => "neg"
+  }
+}
+
+///|
+fn editor_builder_button(
+  dispatch : @rabbita.Dispatch[AppMsg],
+  editor : EditorModel,
+  builder : EditorBuilder,
+) -> @html.Html {
+  let is_active = editor.builder == builder
+  let class_name = if is_active {
+    "flex aspect-square items-center justify-center border border-stone-900 bg-stone-900 text-2xl text-white dark:border-stone-100 dark:bg-stone-100 dark:text-stone-900"
+  } else {
+    "flex aspect-square items-center justify-center border border-stone-300/70 bg-white/70 text-2xl text-stone-700 transition hover:border-stone-900 hover:text-stone-900 dark:border-stone-700 dark:bg-stone-900/50 dark:text-stone-300 dark:hover:border-stone-100 dark:hover:text-stone-100"
+  }
+  @html.button(
+    class=class_name,
+    title=editor_builder_name(builder),
+    on_click=dispatch(EditorSetBuilder(editor_builder_value(builder))),
+    @html.span(
+      class="display-font leading-none",
+      editor_builder_symbol(editor, builder),
+    ),
+  )
+}
+
+///|
+fn editor_piece_role(tool : Tool) -> String {
+  match tool {
+    Box => "Box"
+    Target => "Target"
+    _ => "Stored"
+  }
+}
+
+///|
+fn editor_piece_note(tool : Tool) -> String {
+  match tool {
+    Box => "Paints new boxes."
+    Target => "Paints target formulas."
+    _ => "Stored until box or target paint is selected."
+  }
+}
+
+///|
 fn editor_grid_view(
   editor : EditorModel,
   dispatch : @rabbita.Dispatch[AppMsg],
+  fit? : BoardFit? = None,
 ) -> @html.Html {
   let level = editor.level
   let width = level.width
@@ -575,21 +670,34 @@ fn editor_grid_view(
       let attrs = @html.Attrs::build().on_click(_ => {
         dispatch(EditorApplyCell(pos))
       })
-      let class_name = "cursor-pointer hover:-translate-y-[1px] hover:ring-2 hover:ring-blue-300 " +
+      let class_name = "cursor-pointer hover:ring-1 hover:ring-stone-500/60 " +
         cell_floor_class(target)
       cells.push(@html.div(class=class_name, attrs~, cell_children))
     }
   }
+  let (shell_class, shell_style) = match fit {
+    Some(size) =>
+      (
+        "mx-auto grid gap-px",
+        [
+          "width: \{size.width}px;",
+          "height: \{size.height}px;",
+          "grid-template-columns: repeat(\{width}, minmax(0, 1fr));",
+          "grid-template-rows: repeat(\{height}, minmax(0, 1fr));",
+        ],
+      )
+    None =>
+      (
+        "mx-auto grid w-full max-w-[920px] gap-px",
+        [
+          "aspect-ratio: \{width} / \{height};",
+          "grid-template-columns: repeat(\{width}, minmax(0, 1fr));",
+          "grid-template-rows: repeat(\{height}, minmax(0, 1fr));",
+        ],
+      )
+  }
   @html.div(class="game-grid-frame p-4 md:p-6", [
-    @html.div(
-      class="mx-auto grid w-full max-w-[920px] gap-px",
-      style=[
-        "grid-template-columns: repeat(\{width}, minmax(0, 1fr));",
-        "grid-template-rows: repeat(\{height}, minmax(0, 1fr));",
-        "aspect-ratio: \{width} / \{height};",
-      ],
-      cells,
-    ),
+    @html.div(class=shell_class, style=shell_style, cells),
   ])
 }
 
@@ -599,223 +707,64 @@ fn editor_sidebar(
   dispatch : @rabbita.Dispatch[AppMsg],
 ) -> @html.Html {
   let editor = model.editor
-  let level = editor.level
   let piece = selected_entity_kind(editor)
-  @html.div(class="w-full space-y-6 lg:max-w-sm", [
-    @html.div(
-      class="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm dark:border-stone-800 dark:bg-stone-900",
-      [
+  @html.div(class="w-full space-y-4", [
+    @html.div(class="game-sidebar-card p-3", [
+      @html.div(class="mb-3 flex items-center justify-between gap-3", [
         @html.p(
-          class="mb-3 text-xs uppercase tracking-[0.28em] text-stone-500",
-          "Level Info",
+          class="hud-label text-[11px] uppercase tracking-[0.2em] text-stone-500",
+          "Tool",
         ),
-        @html.div(class="space-y-3", [
-          @html.div(class="space-y-1", [
-            @html.label(
-              class="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500",
-              "Name",
-            ),
-            @html.input(
-              class="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 outline-none transition focus:border-blue-400 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100",
-              value=level.name,
-              on_input=dispatch.map(value => EditorSetName(value)),
-              empty_children,
-            ),
-          ]),
-          @html.div(class="space-y-1", [
-            @html.label(
-              class="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500",
-              "Description",
-            ),
-            @html.textarea(
-              class="h-24 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 outline-none transition focus:border-blue-400 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100",
-              value=level.description,
-              on_input=dispatch.map(value => EditorSetDescription(value)),
-              empty_children,
-            ),
-          ]),
-        ]),
-      ],
-    ),
-    @html.div(
-      class="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm dark:border-stone-800 dark:bg-stone-900",
-      [
         @html.p(
-          class="mb-3 text-xs uppercase tracking-[0.28em] text-stone-500",
-          "Grid & Player",
+          class="hud-value text-xs text-stone-500 dark:text-stone-400",
+          editor_tool_label(editor.tool),
         ),
-        @html.div(class="grid grid-cols-2 gap-3", [
-          @html.div(class="space-y-1", [
-            @html.label(
-              class="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500",
-              "Width",
-            ),
-            @html.input(
-              class="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-center text-sm text-stone-900 outline-none transition focus:border-blue-400 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100",
-              value="\{level.width}",
-              on_change=dispatch.map(value => EditorResize(X, value)),
-              empty_children,
-            ),
-          ]),
-          @html.div(class="space-y-1", [
-            @html.label(
-              class="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500",
-              "Height",
-            ),
-            @html.input(
-              class="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-center text-sm text-stone-900 outline-none transition focus:border-blue-400 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100",
-              value="\{level.height}",
-              on_change=dispatch.map(value => EditorResize(Y, value)),
-              empty_children,
-            ),
-          ]),
-        ]),
-        @html.div(class="mt-4 space-y-2", [
-          @html.p(
-            class="text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-500",
-            "Insert At Player",
-          ),
-          @html.div(class="grid grid-cols-2 gap-2", [
-            editor_grid_button(dispatch, EditorInsert(Y, 0), "Row Above"),
-            editor_grid_button(dispatch, EditorInsert(Y, 1), "Row Below"),
-            editor_grid_button(dispatch, EditorInsert(X, 0), "Col Left"),
-            editor_grid_button(dispatch, EditorInsert(X, 1), "Col Right"),
-          ]),
-        ]),
-        @html.div(class="mt-4 space-y-2", [
-          @html.p(
-            class="text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-500",
-            "Delete At Player",
-          ),
-          @html.div(class="grid grid-cols-2 gap-2", [
-            editor_grid_button(dispatch, EditorDelete(Y), "Delete Row"),
-            editor_grid_button(dispatch, EditorDelete(X), "Delete Col"),
-          ]),
-        ]),
-      ],
-    ),
-    @html.div(
-      class="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm dark:border-stone-800 dark:bg-stone-900",
-      [
-        @html.div(class="mb-3 flex items-center justify-between gap-3", [
-          @html.p(
-            class="text-xs uppercase tracking-[0.28em] text-stone-500",
-            "Tool",
-          ),
-          @html.span(
-            class="text-xs font-semibold text-stone-500",
-            editor_tool_label(editor.tool),
-          ),
-        ]),
-        @html.div(class="grid grid-cols-2 gap-2 xl:grid-cols-3", [
-          editor_tool_button(
-            dispatch,
-            WallTool,
-            editor.tool,
-            "Wall",
-            "bg-stone-900",
-          ),
-          editor_tool_button(
-            dispatch,
-            Player,
-            editor.tool,
-            "Player",
-            "bg-blue-600",
-          ),
-          editor_tool_button(
-            dispatch,
-            Target,
-            editor.tool,
-            "Target",
-            "bg-emerald-600",
-          ),
-          editor_tool_button(dispatch, Box, editor.tool, "Box", "bg-amber-600"),
-          editor_tool_button(
-            dispatch,
-            Eraser,
-            editor.tool,
-            "Eraser",
-            "bg-rose-600",
-          ),
-        ]),
-      ],
-    ),
-    @html.div(
-      class="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm dark:border-stone-800 dark:bg-stone-900",
-      [
+      ]),
+      @html.div(class="grid grid-cols-5 gap-2", [
+        editor_tool_button(dispatch, WallTool, editor.tool),
+        editor_tool_button(dispatch, Player, editor.tool),
+        editor_tool_button(dispatch, Target, editor.tool),
+        editor_tool_button(dispatch, Box, editor.tool),
+        editor_tool_button(dispatch, Eraser, editor.tool),
+      ]),
+    ]),
+    @html.div(class="game-sidebar-card p-3", [
+      @html.div(class="mb-3 flex items-center justify-between gap-3", [
         @html.p(
-          class="mb-3 text-xs uppercase tracking-[0.28em] text-stone-500",
-          "Box Config",
+          class="hud-label text-[11px] uppercase tracking-[0.2em] text-stone-500",
+          "\{editor_piece_role(editor.tool)} Piece",
         ),
-        @html.select(
-          class="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 outline-none transition focus:border-amber-400 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100",
-          on_change=dispatch.map(value => EditorSetBuilder(value)),
-          [
-            @html.option(
-              value="atom",
-              selected=editor.builder == AtomBuilder,
-              "Atom",
-            ),
-            @html.option(
-              value="pi1",
-              selected=editor.builder == Pi1Builder,
-              "π₁",
-            ),
-            @html.option(
-              value="pi2",
-              selected=editor.builder == Pi2Builder,
-              "π₂",
-            ),
-            @html.option(
-              value="and",
-              selected=editor.builder == AndBuilder,
-              "A ∧ B",
-            ),
-            @html.option(
-              value="impl",
-              selected=editor.builder == ImplBuilder,
-              "P → Q",
-            ),
-            @html.option(
-              value="neg",
-              selected=editor.builder == NegBuilder,
-              "¬A",
-            ),
-          ],
+        @html.p(
+          class="hud-value text-xs text-stone-500 dark:text-stone-400",
+          editor_builder_name(editor.builder),
         ),
-        if editor.builder == AtomBuilder {
-          @html.div(class="mt-3 space-y-1", [
-            @html.label(
-              class="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500",
-              "Atom Name",
-            ),
-            @html.input(
-              class="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-center text-sm font-semibold uppercase text-stone-900 outline-none transition focus:border-amber-400 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100",
-              value=editor.atomName,
-              maxlength=2,
-              on_input=dispatch.map(value => EditorSetAtomName(value)),
-              empty_children,
-            ),
-          ])
-        } else {
-          @html.nothing
-        },
-        @html.div(
-          class="mt-4 rounded-2xl border border-stone-200 bg-stone-50 p-4 dark:border-stone-700 dark:bg-stone-800",
-          [
-            @html.p(
-              class="mb-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-500",
-              "Selected Piece",
-            ),
-            entity_badge(piece),
-            @html.p(
-              class="mt-3 text-xs leading-6 text-stone-500",
-              "Targets and boxes use the selected piece. Walls ignore this config.",
-            ),
-          ],
-        ),
-      ],
-    ),
+      ]),
+      @html.div(class="mt-3 grid grid-cols-3 gap-2", [
+        editor_builder_button(dispatch, editor, AtomBuilder),
+        editor_builder_button(dispatch, editor, Pi1Builder),
+        editor_builder_button(dispatch, editor, Pi2Builder),
+        editor_builder_button(dispatch, editor, AndBuilder),
+        editor_builder_button(dispatch, editor, ImplBuilder),
+        editor_builder_button(dispatch, editor, NegBuilder),
+      ]),
+      if editor.builder == AtomBuilder {
+        @html.div(class="mt-3 space-y-1", [
+          @html.label(
+            class="hud-label text-[11px] uppercase tracking-[0.2em] text-stone-500",
+            "Atom",
+          ),
+          @html.input(
+            class="w-full border border-stone-300/70 bg-white/70 px-3 py-2 text-center text-sm font-semibold uppercase text-stone-900 outline-none transition focus:border-stone-900 dark:border-stone-700 dark:bg-stone-900/60 dark:text-stone-100 dark:focus:border-stone-100",
+            value=editor.atomName,
+            maxlength=2,
+            on_input=dispatch.map(value => EditorSetAtomName(value)),
+            empty_children,
+          ),
+        ])
+      } else {
+        @html.nothing
+      },
+    ]),
   ])
 }
 
