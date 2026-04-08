@@ -1,7 +1,10 @@
 import {
   "username/temp_moon/model",
+  "moonbitlang/core/env",
   "moonbitlang/core/json",
   "moonbitlang/core/list",
+  "moonbitlang/core/math",
+  "moonbitlang/core/string",
   "moonbitlang/core/cmp",
   "moonbit-community/rabbita",
   "moonbit-community/rabbita/cmd",

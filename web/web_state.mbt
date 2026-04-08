@@ -681,13 +681,13 @@ fn initial_viewport() -> @common.Viewport {
 }
 
 ///|
-#cfg(target="js")
-extern "js" fn now_millis() -> Int = "() => Date.now()"
+fn now_millis() -> Int {
+  @env.now().to_int()
+}
 
 ///|
-#cfg(target="js")
-extern "js" fn parse_int_or(text : String, fallback : Int) -> Int =
-  #| (text, fallback) => {
-  #|   const parsed = Number.parseInt(text, 10);
-  #|   return Number.isNaN(parsed) ? fallback : parsed;
-  #| }
+fn parse_int_or(text : String, fallback : Int) -> Int {
+  @string.parse_int(text[:], base=10) catch {
+    _ => fallback
+  }
+}

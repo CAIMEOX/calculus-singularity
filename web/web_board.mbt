@@ -247,19 +247,6 @@ fn board_ghost_slot_style(ghost : BoardRenderGhost) -> Array[String] {
 }
 
 ///|
-fn board_hover_popup(piece : BoardRenderPiece, kind : EntityKind) -> @html.Html {
-  if piece.hovered {
-    @html.div(class="board-hover-popup", [
-      @html.div(class="board-hover-popup__chrome", [
-        @html.div(class="board-hover-popup__formula", entity_text(kind)),
-      ]),
-    ])
-  } else {
-    @html.nothing
-  }
-}
-
-///|
 fn board_entity_view(
   piece : BoardRenderPiece,
   dispatch : @rabbita.Dispatch[AppMsg],
@@ -303,7 +290,6 @@ fn board_entity_view(
             attrs~,
             entity_badge(kind, compact=true),
           ),
-          board_hover_popup(piece, kind),
         ],
       ),
     ])

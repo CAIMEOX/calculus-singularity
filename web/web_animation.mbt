@@ -107,39 +107,44 @@ fn is_movable_kind(kind : EntityKind) -> Bool {
 
 ///|
 fn target_x(target : BoardTarget) -> Double {
-  int_to_double(target.x)
+  target.x.to_double()
 }
 
 ///|
 fn target_y(target : BoardTarget) -> Double {
-  int_to_double(target.y)
+  target.y.to_double()
 }
 
 ///|
 fn merge_target_x(effect : MergeEffect) -> Double {
-  int_to_double(effect.targetX)
+  effect.targetX.to_double()
 }
 
 ///|
 fn merge_target_y(effect : MergeEffect) -> Double {
-  int_to_double(effect.targetY)
+  effect.targetY.to_double()
+}
+
+///|
+fn motion_sync_timestamp(motion : BoardMotion?) -> Double {
+  match motion {
+    Some(current) => current.lastUpdatedMs
+    None => 0.0
+  }
 }
 
 ///|
 fn motion_dt(motion : BoardMotion?, timestamp : Double) -> Double {
   match motion {
     Some(current) =>
-      double_min(
-        double_max((timestamp - current.lastUpdatedMs) / 1000.0, 0.0),
-        MAX_FRAME_DT,
-      )
+      ((timestamp - current.lastUpdatedMs) / 1000.0).max(0.0).min(MAX_FRAME_DT)
     None => 0.0
   }
 }
 
 ///|
 fn settled_axis(pos : Double, vel : Double, target : Double) -> Bool {
-  double_abs(pos - target) < SNAP_DISTANCE && double_abs(vel) < SNAP_SPEED
+  (pos - target).abs() < SNAP_DISTANCE && vel.abs() < SNAP_SPEED
 }
 
 ///|
@@ -251,12 +256,12 @@ fn advance_motion_seed(
 
 ///|
 fn merge_source_x(source : MergeSource) -> Double {
-  int_to_double(source.x)
+  source.x.to_double()
 }
 
 ///|
 fn merge_source_y(source : MergeSource) -> Double {
-  int_to_double(source.y)
+  source.y.to_double()
 }
 
 ///|
@@ -311,7 +316,7 @@ fn detect_merge_effect(
 
 ///|
 fn advance_merge_effect(effect : MergeEffect, dt : Double) -> MergeEffect? {
-  let progress = double_min(effect.progress + dt / MERGE_DURATION, 1.0)
+  let progress = (effect.progress + dt / MERGE_DURATION).min(1.0)
   if progress >= 1.0 {
     None
   } else {
@@ -416,16 +421,21 @@ fn sync_board_motion(prev : AppModel, next : AppModel) -> AppModel {
     let prev_display = display_game(prev)
     let next_display = display_game(next)
     if should_animate_transition(prev, next, prev_display, next_display) {
-      let now = now_perf_millis()
-      let seed = advance_motion_seed(prev.boardMotion, prev_display, now)
-      let merges = advance_merge_effects(prev.boardMotion, now)
+      let timestamp = motion_sync_timestamp(prev.boardMotion)
+      let seed = advance_motion_seed(prev.boardMotion, prev_display, timestamp)
+      let merges = advance_merge_effects(prev.boardMotion, timestamp)
       match detect_merge_effect(prev_display, next_display) {
         Some(effect) => merges.push(effect)
         None => ()
       }
       {
         ..next,
-        boardMotion: build_motion_from_seed(seed, next_display, now, merges~),
+        boardMotion: build_motion_from_seed(
+          seed,
+          next_display,
+          timestamp,
+          merges~,
+        ),
       }
     } else if !same_board_pose(prev_display, next_display) {
       { ..next, boardMotion: None }
@@ -462,14 +472,14 @@ fn step_board_motion(model : AppModel, timestamp : Double) -> AppModel {
 
 ///|
 fn piece_stretch(piece : MotionPiece) -> (Double, Double) {
-  let speed_x = double_abs(piece.vx)
-  let speed_y = double_abs(piece.vy)
-  let speed = double_min(speed_x + speed_y, 6.0)
+  let speed_x = piece.vx.abs()
+  let speed_y = piece.vy.abs()
+  let speed = (speed_x + speed_y).min(6.0)
   if speed < 0.02 {
     (1.0, 1.0)
   } else {
     let stretch = 1.0 + speed * 0.038
-    let squash = double_max(1.0 - speed * 0.024, 0.84)
+    let squash = (1.0 - speed * 0.024).max(0.84)
     if speed_x >= speed_y {
       (stretch, squash)
     } else {
@@ -486,7 +496,7 @@ fn merge_ease(progress : Double) -> Double {
 ///|
 fn merge_birth_scale(progress : Double) -> Double {
   let eased = merge_ease(progress)
-  0.82 + eased * 0.18 + double_sin(progress * MERGE_PI) * 0.12 * (1.0 - eased)
+  0.82 + eased * 0.18 + @math.sin(progress * MERGE_PI) * 0.12 * (1.0 - eased)
 }
 
 ///|
@@ -496,7 +506,7 @@ fn merge_ghost_scale(progress : Double) -> Double {
 
 ///|
 fn merge_ghost_opacity(progress : Double) -> Double {
-  double_max(0.0, 0.78 - merge_ease(progress) * 0.78)
+  0.0.max(0.78 - merge_ease(progress) * 0.78)
 }
 
 ///|
@@ -608,27 +618,3 @@ fn merge_ghosts(motion : BoardMotion?) -> Array[BoardRenderGhost] {
     }
   }
 }
-
-///|
-#cfg(target="js")
-extern "js" fn int_to_double(value : Int) -> Double = "value => value"
-
-///|
-#cfg(target="js")
-extern "js" fn double_abs(value : Double) -> Double = "value => Math.abs(value)"
-
-///|
-#cfg(target="js")
-extern "js" fn double_max(left : Double, right : Double) -> Double = "(left, right) => Math.max(left, right)"
-
-///|
-#cfg(target="js")
-extern "js" fn double_min(left : Double, right : Double) -> Double = "(left, right) => Math.min(left, right)"
-
-///|
-#cfg(target="js")
-extern "js" fn double_sin(value : Double) -> Double = "value => Math.sin(value)"
-
-///|
-#cfg(target="js")
-extern "js" fn now_perf_millis() -> Double = "() => performance.now()"
