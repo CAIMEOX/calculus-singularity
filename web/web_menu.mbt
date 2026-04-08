@@ -108,16 +108,26 @@ fn menu_view(
               "A sokoban puzzle game with logic",
             ),
           ]),
-          @html.button(
-            class="rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold dark:border-stone-700",
-            on_click=dispatch(ToggleDarkMode),
-            if model.darkMode {
-              "Light"
-            } else {
-              "Dark"
-            },
-          ),
+          @html.div(class="flex flex-wrap items-start justify-end gap-2", [
+            toolbar_icon_button(
+              dispatch,
+              OpenEditor,
+              "✎",
+              "Open Level Editor",
+              primary=true,
+            ),
+            toolbar_icon_button(
+              dispatch,
+              ToggleDarkMode,
+              if model.darkMode { "☼" } else { "☾" },
+              if model.darkMode { "Light Mode" } else { "Dark Mode" },
+            ),
+          ]),
         ]),
+        @html.p(
+          class="text-sm text-stone-500",
+          "Draft: \{model.editor.level.name}",
+        ),
         notice_view(model),
         @html.div(class="flex items-center justify-between", [
           @html.p(
@@ -156,23 +166,6 @@ fn menu_view(
             )
           },
         ]),
-        @html.section(
-          class="rounded-3xl border border-dashed border-stone-300 bg-white/70 p-6 dark:border-stone-700 dark:bg-stone-900/70",
-          [
-            @html.h2(class="display-font mb-2 text-3xl", "Editor"),
-            @html.div(class="flex flex-wrap gap-3", [
-              @html.button(
-                class="rounded-xl bg-stone-900 px-4 py-2 text-sm font-semibold text-white dark:bg-stone-100 dark:text-stone-900",
-                on_click=dispatch(OpenEditor),
-                "Open Level Editor",
-              ),
-              @html.p(
-                class="text-sm text-stone-500",
-                "Current draft: \{model.editor.level.name}",
-              ),
-            ]),
-          ],
-        ),
       ],
     ),
   ])

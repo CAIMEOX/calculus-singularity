@@ -301,16 +301,24 @@ fn app_update(
         )
       EditorSetTool(tool) =>
         no_cmd(clear_notice({ ..model, editor: { ..model.editor, tool, } }))
-      EditorSetBuilder(value) =>
+      EditorSetBuilder(value) => {
+        let builder = editor_builder_from_value(value)
+        let formula_text = if builder_supports_formula_input(builder) {
+          if builder_supports_formula_input(model.editor.builder) {
+            model.editor.formulaText
+          } else {
+            default_formula_text(builder)
+          }
+        } else {
+          model.editor.formulaText
+        }
         no_cmd(
           clear_notice({
             ..model,
-            editor: {
-              ..model.editor,
-              builder: editor_builder_from_value(value),
-            },
+            editor: { ..model.editor, builder, formulaText: formula_text },
           }),
         )
+      }
       EditorSetAtomName(atom_name) =>
         no_cmd(
           clear_notice({
@@ -318,17 +326,29 @@ fn app_update(
             editor: { ..model.editor, atomName: atom_name },
           }),
         )
-      EditorApplyCell(pos) =>
+      EditorSetFormulaText(formula_text) =>
         no_cmd(
-          apply_editor_change(model, level => {
-            Level::update_cell(
-              level,
-              pos,
-              model.editor.tool,
-              selected_entity_kind(model.editor),
-            )
+          clear_notice({
+            ..model,
+            editor: { ..model.editor, formulaText: formula_text },
           }),
         )
+      EditorApplyCell(pos) =>
+        match selected_entity_kind(model.editor) {
+          Some(kind) =>
+            no_cmd(
+              apply_editor_change(model, level => {
+                Level::update_cell(level, pos, model.editor.tool, kind)
+              }),
+            )
+          None =>
+            show_notice(
+              dispatch,
+              model,
+              Error,
+              "Invalid formula. Use A -> B, A & B, !A.",
+            )
+        }
       EditorUndo => no_cmd(clear_notice(editor_undo(model)))
       EditorPlayLevel =>
         no_cmd(

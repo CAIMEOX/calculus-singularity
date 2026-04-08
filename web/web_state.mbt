@@ -77,6 +77,7 @@ priv struct EditorModel {
   tool : Tool
   builder : EditorBuilder
   atomName : String
+  formulaText : String
 }
 
 ///|
@@ -167,6 +168,7 @@ priv enum AppMsg {
   EditorSetTool(Tool)
   EditorSetBuilder(String)
   EditorSetAtomName(String)
+  EditorSetFormulaText(String)
   EditorApplyCell(Position)
   EditorUndo
   EditorPlayLevel
@@ -188,6 +190,7 @@ fn initial_editor_model() -> EditorModel {
     tool: WallTool,
     builder: AtomBuilder,
     atomName: "A",
+    formulaText: "A & B",
   }
 }
 
@@ -235,8 +238,8 @@ fn derive_play_layout(model : AppModel, board : GameModel) -> PlayLayout {
   let viewport = model.viewport
   let is_wide = viewport.width >= 1240 && viewport.height >= 760
   let short_height = viewport.height < 840
-  let hud_width = if viewport.width >= 1500 { 368 } else { 340 }
-  let compact_hud_height = if viewport.height < 760 { 188 } else { 216 }
+  let hud_width = if viewport.width >= 1500 { 332 } else { 304 }
+  let compact_hud_height = if viewport.height < 760 { 172 } else { 196 }
   let replay_height = if short_height {
     if is_wide {
       178
@@ -566,15 +569,180 @@ fn current_or_editor_level(model : AppModel) -> Level {
 }
 
 ///|
-fn selected_entity_kind(editor : EditorModel) -> EntityKind {
+fn builder_supports_formula_input(builder : EditorBuilder) -> Bool {
+  match builder {
+    AndBuilder | ImplBuilder | NegBuilder => true
+    _ => false
+  }
+}
+
+///|
+fn default_formula_text(builder : EditorBuilder) -> String {
+  match builder {
+    ImplBuilder => "A -> B"
+    NegBuilder => "!A"
+    _ => "A & B"
+  }
+}
+
+///|
+fn skip_formula_spaces(chars : Array[Char], start : Int) -> Int {
+  let mut index = start
+  while index < chars.length() {
+    match chars[index] {
+      ' ' | '\n' | '\t' | '\r' => index += 1
+      _ => break
+    }
+  }
+  index
+}
+
+///|
+fn is_formula_ident_start(char : Char) -> Bool {
+  let code = char.to_int()
+  (code >= 'A'.to_int() && code <= 'Z'.to_int()) ||
+  (code >= 'a'.to_int() && code <= 'z'.to_int()) ||
+  char == '?'
+}
+
+///|
+fn is_formula_ident_continue(char : Char) -> Bool {
+  let code = char.to_int()
+  is_formula_ident_start(char) ||
+  (code >= '0'.to_int() && code <= '9'.to_int()) ||
+  char == '_'
+}
+
+///|
+fn collect_formula_ident(chars : Array[Char], start : Int) -> (String, Int) {
+  let letters : Array[Char] = []
+  let mut next = start
+  while next < chars.length() && is_formula_ident_continue(chars[next]) {
+    letters.push(chars[next])
+    next += 1
+  }
+  (String::from_iter(letters.iter()), next)
+}
+
+///|
+fn parse_formula_primary(chars : Array[Char], start : Int) -> (Formula?, Int) {
+  let index = skip_formula_spaces(chars, start)
+  guard index < chars.length() else { return (None, start) }
+  match chars[index] {
+    '(' => {
+      let (inner, next) = parse_formula_implication(chars, index + 1)
+      guard inner is Some(formula) else { return (None, start) }
+      let close_index = skip_formula_spaces(chars, next)
+      guard close_index < chars.length() && chars[close_index] == ')' else {
+        return (None, start)
+      }
+      (Some(formula), close_index + 1)
+    }
+    '!' | '¬' => {
+      let (inner, next) = parse_formula_primary(chars, index + 1)
+      match inner {
+        Some(formula) => (Some(Neg(formula)), next)
+        None => (None, start)
+      }
+    }
+    char if is_formula_ident_start(char) => {
+      let (name, next) = collect_formula_ident(chars, index)
+      (Some(Atom(name)), next)
+    }
+    _ => (None, start)
+  }
+}
+
+///|
+fn parse_formula_and_tail(
+  chars : Array[Char],
+  left : Formula,
+  next : Int,
+  start : Int,
+) -> (Formula?, Int) {
+  let operator_index = skip_formula_spaces(chars, next)
+  if operator_index < chars.length() &&
+    (chars[operator_index] == '&' || chars[operator_index] == '∧') {
+    let (right, right_next) = parse_formula_primary(chars, operator_index + 1)
+    match right {
+      Some(formula) =>
+        parse_formula_and_tail(chars, And(left, formula), right_next, start)
+      None => (None, start)
+    }
+  } else {
+    (Some(left), next)
+  }
+}
+
+///|
+fn parse_formula_and(chars : Array[Char], start : Int) -> (Formula?, Int) {
+  let (initial, next) = parse_formula_primary(chars, start)
+  match initial {
+    Some(left) => parse_formula_and_tail(chars, left, next, start)
+    None => (None, start)
+  }
+}
+
+///|
+fn parse_formula_implication(
+  chars : Array[Char],
+  start : Int,
+) -> (Formula?, Int) {
+  let (left, next) = parse_formula_and(chars, start)
+  guard left is Some(left_formula) else { return (None, start) }
+  let operator_index = skip_formula_spaces(chars, next)
+  if operator_index + 1 < chars.length() &&
+    chars[operator_index] == '-' &&
+    chars[operator_index + 1] == '>' {
+    let (right, right_next) = parse_formula_implication(
+      chars,
+      operator_index + 2,
+    )
+    match right {
+      Some(right_formula) =>
+        (Some(Implication(left_formula, right_formula)), right_next)
+      None => (None, start)
+    }
+  } else if operator_index < chars.length() && chars[operator_index] == '→' {
+    let (right, right_next) = parse_formula_implication(
+      chars,
+      operator_index + 1,
+    )
+    match right {
+      Some(right_formula) =>
+        (Some(Implication(left_formula, right_formula)), right_next)
+      None => (None, start)
+    }
+  } else {
+    (Some(left_formula), next)
+  }
+}
+
+///|
+fn parse_formula_text(text : String) -> Formula? {
+  let chars : Array[Char] = text.iter().collect()
+  let (formula, next) = parse_formula_implication(chars, 0)
+  match formula {
+    Some(parsed) if skip_formula_spaces(chars, next) == chars.length() =>
+      Some(parsed)
+    _ => None
+  }
+}
+
+///|
+fn selected_entity_kind(editor : EditorModel) -> EntityKind? {
   match editor.builder {
     AtomBuilder =>
-      Term(Atom(if editor.atomName == "" { "?" } else { editor.atomName }))
-    Pi1Builder => Token(Pi1)
-    Pi2Builder => Token(Pi2)
-    AndBuilder => Term(And(Atom("A"), Atom("B")))
-    ImplBuilder => Term(Implication(Atom("P"), Atom("Q")))
-    NegBuilder => Term(Neg(Atom("A")))
+      Some(
+        Term(Atom(if editor.atomName == "" { "?" } else { editor.atomName })),
+      )
+    Pi1Builder => Some(Token(Pi1))
+    Pi2Builder => Some(Token(Pi2))
+    _ =>
+      match parse_formula_text(editor.formulaText) {
+        Some(formula) => Some(Term(formula))
+        None => None
+      }
   }
 }
 
@@ -587,6 +755,16 @@ fn editor_builder_from_value(value : String) -> EditorBuilder {
     "impl" => ImplBuilder
     "neg" => NegBuilder
     _ => AtomBuilder
+  }
+}
+
+///|
+fn editor_formula_error(editor : EditorModel) -> String? {
+  if builder_supports_formula_input(editor.builder) &&
+    parse_formula_text(editor.formulaText) is None {
+    Some("Use A -> B, A & B, !A")
+  } else {
+    None
   }
 }
 

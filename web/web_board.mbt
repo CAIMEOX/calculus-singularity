@@ -598,16 +598,6 @@ fn editor_piece_role(tool : Tool) -> String {
   }
 }
 
-///|
-fn editor_piece_note(tool : Tool) -> String {
-  match tool {
-    Box => "Paints new boxes."
-    Target => "Paints target formulas."
-    _ => "Stored until box or target paint is selected."
-  }
-}
-
-///|
 fn editor_grid_view(
   editor : EditorModel,
   dispatch : @rabbita.Dispatch[AppMsg],
@@ -707,7 +697,7 @@ fn editor_sidebar(
   dispatch : @rabbita.Dispatch[AppMsg],
 ) -> @html.Html {
   let editor = model.editor
-  let piece = selected_entity_kind(editor)
+  let formula_error = editor_formula_error(editor)
   @html.div(class="w-full space-y-4", [
     @html.div(class="game-sidebar-card p-3", [
       @html.div(class="mb-3 flex items-center justify-between gap-3", [
@@ -760,6 +750,29 @@ fn editor_sidebar(
             on_input=dispatch.map(value => EditorSetAtomName(value)),
             empty_children,
           ),
+        ])
+      } else if builder_supports_formula_input(editor.builder) {
+        @html.div(class="mt-3 space-y-1", [
+          @html.label(
+            class="hud-label text-[11px] uppercase tracking-[0.2em] text-stone-500",
+            "Formula",
+          ),
+          @html.input(
+            class="w-full border border-stone-300/70 bg-white/70 px-3 py-2 text-sm font-medium text-stone-900 outline-none transition focus:border-stone-900 dark:border-stone-700 dark:bg-stone-900/60 dark:text-stone-100 dark:focus:border-stone-100",
+            value=editor.formulaText,
+            placeholder=default_formula_text(editor.builder),
+            on_input=dispatch.map(value => EditorSetFormulaText(value)),
+            empty_children,
+          ),
+          match formula_error {
+            Some(message) =>
+              @html.p(class="text-xs text-rose-700 dark:text-rose-300", message)
+            None =>
+              @html.p(
+                class="text-xs text-stone-500 dark:text-stone-400",
+                "Syntax: A -> B, A & B, !A",
+              )
+          },
         ])
       } else {
         @html.nothing

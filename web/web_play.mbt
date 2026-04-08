@@ -112,40 +112,6 @@ fn replay_controls(
 }
 
 ///|
-fn play_command_deck(
-  dispatch : @rabbita.Dispatch[AppMsg],
-  compact? : Bool = false,
-) -> @html.Html {
-  let shell_class = if compact {
-    "game-sidebar-card flex h-full min-w-[316px] max-w-[344px] flex-col p-4"
-  } else {
-    "game-sidebar-card p-4"
-  }
-  let grid_class = if compact {
-    "grid grid-cols-2 gap-2"
-  } else {
-    "grid gap-2 sm:grid-cols-2 xl:grid-cols-1"
-  }
-  @html.section(class=shell_class, [
-    @html.div(class=grid_class, [
-      play_panel_button(dispatch, CreateBackup, "Backup", dense=compact),
-      play_panel_button(dispatch, OpenBackups, "Show Backups", dense=compact),
-      play_panel_button(dispatch, UndoMove, "Undo", dense=compact),
-      play_panel_button(dispatch, ResetLevelMsg, "Reset", dense=compact),
-      play_panel_button(dispatch, ExportReplay, "Export Replay", dense=compact),
-      play_panel_button(dispatch, ImportReplay, "Import Replay", dense=compact),
-      play_panel_button(
-        dispatch,
-        OpenEditorFromPlay,
-        "Open Level Editor",
-        primary=true,
-        dense=compact,
-      ),
-    ]),
-  ])
-}
-
-///|
 fn play_context_card(
   game : GameModel,
   hovered_box_id : String?,
@@ -233,7 +199,6 @@ fn play_wide_body(
         @html.div(
           class="flex h-full min-h-0 flex-col gap-4 overflow-auto pr-1",
           [
-            play_command_deck(dispatch),
             play_context_card(play.displayModel, model.hoveredBoxId),
             play_objective_card(model.gameModel),
           ],
@@ -257,7 +222,6 @@ fn play_compact_body(
       [
         @html.div(class="h-full overflow-x-auto overflow-y-hidden pb-2", [
           @html.div(class="flex h-full gap-3 pr-3", [
-            play_command_deck(dispatch, compact=true),
             play_context_card(
               play.displayModel,
               model.hoveredBoxId,
@@ -316,15 +280,48 @@ fn play_view(
                   ),
                 ]),
                 @html.div(class="flex flex-wrap gap-2 self-start", [
-                  play_panel_button(dispatch, OpenMenu, "Menu"),
-                  @html.button(
-                    class="border border-stone-300/70 bg-white/60 px-4 py-3 text-sm font-semibold text-stone-700 dark:border-stone-700 dark:bg-stone-900/40 dark:text-stone-200",
-                    on_click=dispatch(ToggleDarkMode),
+                  toolbar_icon_button(dispatch, OpenMenu, "≡", "Menu"),
+                  toolbar_icon_button(
+                    dispatch,
+                    ToggleDarkMode,
                     if model.darkMode {
-                      "Light"
+                      "☼"
                     } else {
-                      "Dark"
+                      "☾"
                     },
+                    if model.darkMode {
+                      "Light Mode"
+                    } else {
+                      "Dark Mode"
+                    },
+                  ),
+                  toolbar_icon_button(dispatch, CreateBackup, "▣", "Backup"),
+                  toolbar_icon_button(
+                    dispatch,
+                    OpenBackups,
+                    "▤",
+                    "Show Backups",
+                  ),
+                  toolbar_icon_button(dispatch, UndoMove, "↶", "Undo"),
+                  toolbar_icon_button(dispatch, ResetLevelMsg, "⟲", "Reset"),
+                  toolbar_icon_button(
+                    dispatch,
+                    ExportReplay,
+                    "↑",
+                    "Export Replay",
+                  ),
+                  toolbar_icon_button(
+                    dispatch,
+                    ImportReplay,
+                    "↓",
+                    "Import Replay",
+                  ),
+                  toolbar_icon_button(
+                    dispatch,
+                    OpenEditorFromPlay,
+                    "✎",
+                    "Open Level Editor",
+                    primary=true,
                   ),
                 ]),
               ]),

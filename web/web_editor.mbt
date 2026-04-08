@@ -1,5 +1,5 @@
 ///|
-fn editor_toolbar_button(
+fn toolbar_icon_button(
   dispatch : @rabbita.Dispatch[AppMsg],
   msg : AppMsg,
   symbol : String,
@@ -141,8 +141,8 @@ fn edit_view(
             ),
           ]),
           @html.div(class="flex flex-wrap justify-end gap-2", [
-            editor_toolbar_button(dispatch, ReturnFromEditor, "←", "Back"),
-            editor_toolbar_button(
+            toolbar_icon_button(dispatch, ReturnFromEditor, "←", "Back"),
+            toolbar_icon_button(
               dispatch,
               ToggleDarkMode,
               if model.darkMode {
@@ -156,32 +156,32 @@ fn edit_view(
                 "Dark Mode"
               },
             ),
-            editor_toolbar_button(
+            toolbar_icon_button(
               dispatch,
               EditorUndo,
               "↶",
               "Undo",
               muted=!can_undo,
             ),
-            editor_toolbar_button(
+            toolbar_icon_button(
               dispatch,
               SaveEditorLevel,
               "▣",
               "Save To Library",
             ),
-            editor_toolbar_button(
+            toolbar_icon_button(
               dispatch,
               EditorImportLevel,
               "↓",
               "Import JSON",
             ),
-            editor_toolbar_button(
+            toolbar_icon_button(
               dispatch,
               EditorExportLevel,
               "↑",
               "Export JSON",
             ),
-            editor_toolbar_button(
+            toolbar_icon_button(
               dispatch,
               EditorPlayLevel,
               "▶",
