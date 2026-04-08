@@ -171,6 +171,12 @@ fn edit_view(
             ),
             toolbar_icon_button(
               dispatch,
+              ShareEditorLevel,
+              "⤴",
+              "Copy Share Link",
+            ),
+            toolbar_icon_button(
+              dispatch,
               EditorImportLevel,
               "↓",
               "Import JSON",

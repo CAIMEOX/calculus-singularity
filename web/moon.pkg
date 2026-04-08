@@ -7,10 +7,13 @@ import {
   "moonbitlang/core/string",
   "moonbitlang/core/cmp",
   "moonbit-community/rabbita",
+  "moonbit-community/rabbita/clipboard",
   "moonbit-community/rabbita/cmd",
   "moonbit-community/rabbita/html",
+  "moonbit-community/rabbita/nav",
   "moonbit-community/rabbita/sub",
   "moonbit-community/rabbita/common",
+  "moonbit-community/rabbita/url",
 }
 
 supported_targets = "js"

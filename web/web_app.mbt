@@ -11,8 +11,8 @@ fn app_view(
 }
 
 ///|
-fn app_root() -> @rabbita.Cell {
-  @rabbita.cell(
+fn app_root() -> (@rabbita.Dispatch[AppMsg], @rabbita.Cell) {
+  @rabbita.cell_with_dispatch(
     model=initial_app_model(),
     update=app_update,
     view=app_view,
@@ -23,5 +23,13 @@ fn app_root() -> @rabbita.Cell {
 ///|
 #cfg(target="js")
 pub fn mount_app(root_id : String) -> Unit {
-  @rabbita.new(app_root()).mount(root_id)
+  let (dispatch, root) = app_root()
+  let app = @rabbita.new(root)
+  app.with_route(url_changed=url => dispatch(RouteChanged(url)), url_request=request => {
+    match request {
+      Internal(url) => @nav.push_url(route_path_from_url(url))
+      External(url) => @nav.load(url)
+    }
+  })
+  app.mount(root_id)
 }

@@ -3,7 +3,9 @@ fn handle_play_keydown(
   model : AppModel,
   keyboard : @common.Keyboard,
 ) -> AppModel {
-  if model.showLevelComplete {
+  if keyboard.repeat() {
+    model
+  } else if model.showLevelComplete {
     if keyboard.key() == "Escape" {
       { ..model, showLevelComplete: false }
     } else {
@@ -188,7 +190,28 @@ fn finalize_update(
   } else {
     @rabbita.none
   }
-  (@rabbita.batch([cmd, persist_cmd]), next)
+  let theme_cmd = if prev.darkMode != next.darkMode {
+    sync_dark_mode(next.darkMode)
+  } else {
+    @rabbita.none
+  }
+  let desired_route = desired_route_path(next)
+  let route_changed = desired_route != next.currentRouteUrl
+  let next = if route_changed {
+    {
+      ..next,
+      currentRouteUrl: desired_route,
+      currentRoutePath: route_path_from_internal_url(desired_route),
+    }
+  } else {
+    next
+  }
+  let route_cmd = if route_changed {
+    @nav.push_url(desired_route)
+  } else {
+    @rabbita.none
+  }
+  (@rabbita.batch([cmd, persist_cmd, theme_cmd, route_cmd]), next)
 }
 
 ///|
@@ -200,26 +223,13 @@ fn app_update(
   finalize_update(
     model,
     match msg {
-      SelectLevel(level_id) =>
-        match find_level(level_id) {
-          Some(level) =>
-            no_cmd(
-              clear_notice({
-                ..with_live_game(model, reset_level(level)),
-                viewMode: Play,
-                hoveredBoxId: None,
-                showBackups: false,
-                showHelp: false,
-                showLevelComplete: false,
-              }),
-            )
-          None => no_cmd(model)
-        }
+      RouteChanged(url) => no_cmd(route_model(model, url))
       OpenMenu =>
         no_cmd(
           clear_notice({
             ..model,
             viewMode: Menu,
+            shareCode: None,
             historyIndex: None,
             isPlaying: false,
             showBackups: false,
@@ -232,6 +242,7 @@ fn app_update(
           clear_notice({
             ..model,
             viewMode: Edit,
+            shareCode: None,
             showHelp: false,
             showLevelComplete: false,
           }),
@@ -253,6 +264,7 @@ fn app_update(
           clear_notice({
             ..model,
             viewMode: Menu,
+            shareCode: None,
             showHelp: false,
             showLevelComplete: false,
           }),
@@ -459,6 +471,25 @@ fn app_update(
             showLevelComplete: false,
           }),
         )
+      ShareEditorLevel => {
+        let share_code = save_shared_level(model.editor.level)
+        let share_url = share_absolute_url(model, share_code)
+        with_cmd(
+          clear_notice({ ..model, shareCode: Some(share_code) }),
+          @clipboard.copy(Text(share_url), copied=dispatch(ShareLinkCopied), failed=err => {
+            dispatch(ShareLinkCopyFailed(err))
+          }),
+        )
+      }
+      ShareLinkCopied =>
+        show_notice(dispatch, model, Success, "Share link copied.")
+      ShareLinkCopyFailed(err) =>
+        show_notice(
+          dispatch,
+          model,
+          Error,
+          "Clipboard failed (\{err}). Copy the share link from the address bar.",
+        )
       SaveEditorLevel => {
         let custom_levels = upsert_custom_level(
           model.customLevels,
@@ -466,47 +497,12 @@ fn app_update(
         )
         show_notice(
           dispatch,
-          { ..model, customLevels: custom_levels },
+          { ..model, customLevels: custom_levels, shareCode: None },
           Success,
           "Saved to custom levels.",
           extra_cmd=persist_saved_levels(custom_levels),
         )
       }
-      PlayCustomLevel(level_id) =>
-        match find_custom_level(model.customLevels, level_id) {
-          Some(level) => {
-            let next = set_editor_level(model, level)
-            no_cmd(
-              clear_notice({
-                ..with_live_game(next, reset_level(level)),
-                viewMode: Play,
-                hoveredBoxId: None,
-                showBackups: false,
-                showHelp: false,
-                showLevelComplete: false,
-              }),
-            )
-          }
-          None => show_notice(dispatch, model, Error, "Custom level not found.")
-        }
-      EditCustomLevel(level_id) =>
-        match find_custom_level(model.customLevels, level_id) {
-          Some(level) =>
-            no_cmd(
-              clear_notice(
-                set_editor_level(
-                  {
-                    ..model,
-                    viewMode: Edit,
-                    showHelp: false,
-                    showLevelComplete: false,
-                  },
-                  level,
-                ),
-              ),
-            )
-          None => show_notice(dispatch, model, Error, "Custom level not found.")
-        }
       DeleteCustomLevel(level_id) => {
         let custom_levels = delete_custom_level(model.customLevels, level_id)
         show_notice(

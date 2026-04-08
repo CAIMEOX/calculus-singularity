@@ -1,9 +1,5 @@
 ///|
-fn menu_card(
-  level : Level,
-  model : AppModel,
-  dispatch : @rabbita.Dispatch[AppMsg],
-) -> @html.Html {
+fn menu_card(level : Level, model : AppModel) -> @html.Html {
   let solved = model.solvedLevels.contains(level.id)
   let solved_badge = if solved {
     @html.span(
@@ -13,9 +9,9 @@ fn menu_card(
   } else {
     @html.nothing
   }
-  @html.button(
-    class="group rounded-2xl border border-stone-200 bg-white p-5 text-left shadow-sm transition hover:-translate-y-1 hover:border-stone-400 hover:shadow-lg dark:border-stone-800 dark:bg-stone-900",
-    on_click=dispatch(SelectLevel(level.id)),
+  @html.a(
+    class="group block rounded-2xl border border-stone-200 bg-white p-5 text-left shadow-sm transition hover:-translate-y-1 hover:border-stone-400 hover:shadow-lg dark:border-stone-800 dark:bg-stone-900",
+    href="/level/\{level.id}",
     [
       @html.div(class="mb-4 flex items-start justify-between gap-3", [
         @html.div(class="space-y-1", [
@@ -67,14 +63,14 @@ fn custom_level_card(
         level.description,
       ),
       @html.div(class="flex flex-wrap gap-2", [
-        @html.button(
+        @html.a(
           class="rounded-lg bg-stone-900 px-3 py-2 text-sm font-semibold text-white dark:bg-stone-100 dark:text-stone-900",
-          on_click=dispatch(PlayCustomLevel(level.id)),
+          href="/custom/\{level.id}",
           "Play",
         ),
-        @html.button(
+        @html.a(
           class="rounded-lg border border-stone-200 px-3 py-2 text-sm dark:border-stone-700",
-          on_click=dispatch(EditCustomLevel(level.id)),
+          href="/editor/\{level.id}",
           "Edit",
         ),
         @html.button(
@@ -151,7 +147,7 @@ fn menu_view(
         ]),
         @html.div(
           class="grid gap-4 md:grid-cols-2 xl:grid-cols-3",
-          levels.map(level => menu_card(level, model, dispatch)),
+          levels.map(level => menu_card(level, model)),
         ),
         @html.section(class="space-y-4", [
           @html.div(class="flex items-center justify-between", [

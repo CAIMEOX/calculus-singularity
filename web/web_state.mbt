@@ -22,6 +22,7 @@ using @model {
   key_to_direction,
   load_level,
   load_replay,
+  load_shared_level,
   model_boxes,
   model_height,
   model_input_history,
@@ -36,6 +37,7 @@ using @model {
   restore_backup,
   save_level,
   save_replay,
+  save_shared_level,
   undo,
   update_model,
 }
@@ -83,9 +85,13 @@ priv struct EditorModel {
 ///|
 priv struct AppModel {
   viewMode : AppViewMode
+  currentRoutePath : String
+  currentRouteUrl : String
+  currentUrl : @url.Url?
   gameModel : GameModel
   editor : EditorModel
   customLevels : Array[Level]
+  shareCode : String?
   boardMotion : BoardMotion?
   viewport : @common.Viewport
   hoveredBoxId : String?
@@ -133,7 +139,7 @@ priv struct PlayViewData {
 
 ///|
 priv enum AppMsg {
-  SelectLevel(Int)
+  RouteChanged(@url.Url)
   OpenMenu
   OpenEditor
   OpenEditorFromPlay
@@ -178,9 +184,10 @@ priv enum AppMsg {
   EditorApplyCell(Position)
   EditorUndo
   EditorPlayLevel
+  ShareEditorLevel
+  ShareLinkCopied
+  ShareLinkCopyFailed(String)
   SaveEditorLevel
-  PlayCustomLevel(Int)
-  EditCustomLevel(Int)
   DeleteCustomLevel(Int)
   EditorExportLevel
   EditorImportLevel
@@ -206,9 +213,13 @@ fn initial_app_model() -> AppModel {
   let first_level = levels[0]
   {
     viewMode: Menu,
+    currentRoutePath: "/",
+    currentRouteUrl: "/",
+    currentUrl: None,
     gameModel: reset_level(first_level),
     editor: initial_editor_model(),
     customLevels: load_saved_levels(),
+    shareCode: None,
     boardMotion: None,
     viewport: initial_viewport(),
     hoveredBoxId: None,
@@ -222,6 +233,16 @@ fn initial_app_model() -> AppModel {
     nextNoticeId: 0,
     notice: None,
   }
+}
+
+///|
+priv enum AppRoute {
+  MenuRoute
+  EditorRoute
+  EditorCustomRoute(Int)
+  BuiltinLevelRoute(Int)
+  CustomLevelRoute(Int)
+  UnknownRoute
 }
 
 ///|
@@ -439,6 +460,110 @@ fn find_level(level_id : Int) -> Level? {
 }
 
 ///|
+fn route_path_from_url(url : @url.Url) -> String {
+  if url.path == "" {
+    "/"
+  } else {
+    "/\{url.path}"
+  }
+}
+
+///|
+fn internal_route_url(url : @url.Url) -> String {
+  let query = match url.query {
+    Some(value) => "?\{value}"
+    None => ""
+  }
+  let fragment = match url.fragment {
+    Some(value) => "#\{value}"
+    None => ""
+  }
+  "\{route_path_from_url(url)}\{query}\{fragment}"
+}
+
+///|
+fn route_path_from_internal_url(route_url : String) -> String {
+  let path_with_query = match
+    route_url.split("#").map(StringView::to_string).collect() {
+    [path] => path
+    [path, ..] => path
+    _ => "/"
+  }
+  match path_with_query.split("?").map(StringView::to_string).collect() {
+    [path] => path
+    [path, ..] => path
+    _ => "/"
+  }
+}
+
+///|
+fn share_route_url(code : String) -> String {
+  "/#share=\{code}"
+}
+
+///|
+fn share_code_from_fragment(fragment : String?) -> String? {
+  match fragment {
+    Some(text) =>
+      match text.split("=").map(StringView::to_string).collect() {
+        ["share", code] if code != "" => Some(code)
+        _ => None
+      }
+    None => None
+  }
+}
+
+///|
+fn normalize_shared_level(level : Level) -> Level {
+  { ..level, id: now_millis() }
+}
+
+///|
+fn shared_level_from_url(url : @url.Url) -> (String, Level)? {
+  match share_code_from_fragment(url.fragment) {
+    Some(code) =>
+      match load_shared_level(code) {
+        Some(level) => Some((code, normalize_shared_level(level)))
+        None => None
+      }
+    None => None
+  }
+}
+
+///|
+fn parse_route_level_id(raw_id : String) -> Int? {
+  try @string.parse_int(raw_id[:], base=10) catch {
+    _ => None
+  } noraise {
+    id => Some(id)
+  }
+}
+
+///|
+fn parse_route(path : String) -> AppRoute {
+  match path.split("/").map(StringView::to_string).collect() {
+    [""] | ["", ""] => MenuRoute
+    ["", "editor"] => EditorRoute
+    ["", "editor", raw_id] =>
+      match parse_route_level_id(raw_id) {
+        Some(id) => EditorCustomRoute(id)
+        None => UnknownRoute
+      }
+    ["", "level", raw_id] =>
+      match parse_route_level_id(raw_id) {
+        Some(id) => BuiltinLevelRoute(id)
+        None => UnknownRoute
+      }
+    ["", "custom", raw_id] =>
+      match parse_route_level_id(raw_id) {
+        Some(id) => CustomLevelRoute(id)
+        None => UnknownRoute
+      }
+    _ => UnknownRoute
+  }
+}
+
+///|
 fn is_builtin_level(level_id : Int) -> Bool {
   find_level(level_id) is Some(_)
 }
@@ -455,6 +580,94 @@ fn next_campaign_level(model : AppModel) -> Level? {
     }
   }
   None
+}
+
+///|
+fn desired_route_path(model : AppModel) -> String {
+  match model.viewMode {
+    Menu => "/"
+    Edit =>
+      match model.shareCode {
+        Some(code) => share_route_url(code)
+        None =>
+          match find_custom_level(model.customLevels, model.editor.level.id) {
+            Some(_) => "/editor/\{model.editor.level.id}"
+            None => "/editor"
+          }
+      }
+    Play => {
+      let level_id = model_level_id(model.gameModel)
+      if is_builtin_level(level_id) {
+        "/level/\{level_id}"
+      } else if level_id == model.editor.level.id {
+        match model.shareCode {
+          Some(code) => share_route_url(code)
+          None =>
+            match parse_route(model.currentRoutePath) {
+              EditorRoute | EditorCustomRoute(_) => model.currentRoutePath
+              _ =>
+                match find_custom_level(model.customLevels, level_id) {
+                  Some(_) => "/custom/\{level_id}"
+                  None => "/editor"
+                }
+            }
+        }
+      } else {
+        "/custom/\{level_id}"
+      }
+    }
+  }
+}
+
+///|
+fn route_model(model : AppModel, url : @url.Url) -> AppModel {
+  let path = route_path_from_url(url)
+  let base = clear_notice({
+    ..model,
+    currentRoutePath: path,
+    currentRouteUrl: internal_route_url(url),
+    currentUrl: Some(url),
+    shareCode: None,
+    hoveredBoxId: None,
+    showBackups: false,
+    showHelp: false,
+    showLevelComplete: false,
+    historyIndex: None,
+    isPlaying: false,
+  })
+  match shared_level_from_url(url) {
+    Some((code, level)) =>
+      return {
+        ..set_editor_level(base, level),
+        viewMode: Edit,
+        shareCode: Some(code),
+      }
+    None => ()
+  }
+  match parse_route(path) {
+    MenuRoute => { ..base, viewMode: Menu }
+    EditorRoute => { ..base, viewMode: Edit }
+    EditorCustomRoute(level_id) =>
+      match find_custom_level(base.customLevels, level_id) {
+        Some(level) => { ..set_editor_level(base, level), viewMode: Edit }
+        None => { ..base, viewMode: Edit }
+      }
+    BuiltinLevelRoute(level_id) =>
+      match find_level(level_id) {
+        Some(level) =>
+          { ..with_live_game(base, reset_level(level)), viewMode: Play }
+        None => { ..base, viewMode: Menu }
+      }
+    CustomLevelRoute(level_id) =>
+      match find_custom_level(base.customLevels, level_id) {
+        Some(level) => {
+          let next = set_editor_level(base, level)
+          { ..with_live_game(next, reset_level(level)), viewMode: Play }
+        }
+        None => { ..base, viewMode: Menu }
+      }
+    UnknownRoute => { ..base, viewMode: Menu }
+  }
 }
 
 ///|
@@ -832,6 +1045,7 @@ fn apply_editor_change(
     {
       ..model,
       notice: None,
+      shareCode: None,
       editor: {
         ..model.editor,
         level: next,
@@ -846,6 +1060,7 @@ fn set_editor_level(model : AppModel, level : Level) -> AppModel {
   {
     ..model,
     notice: None,
+    shareCode: None,
     editor: { ..model.editor, level, history: @list.empty() },
   }
 }
@@ -894,6 +1109,15 @@ fn level_export_name(level : Level) -> String {
 }
 
 ///|
+fn share_absolute_url(model : AppModel, code : String) -> String {
+  match model.currentUrl {
+    Some(url) =>
+      { ..url, path: "", query: None, fragment: Some("share=\{code}") }.to_string()
+    None => share_route_url(code)
+  }
+}
+
+///|
 fn editor_from_live_board(model : AppModel) -> Level {
   let game = model.gameModel
   let base = current_or_editor_level(model)
@@ -926,7 +1150,11 @@ fn editor_undo(model : AppModel) -> AppModel {
   } else {
     let prev = model.editor.history.unsafe_nth(0)
     let rest = model.editor.history.drop(1)
-    { ..model, editor: { ..model.editor, level: prev, history: rest } }
+    {
+      ..model,
+      shareCode: None,
+      editor: { ..model.editor, level: prev, history: rest },
+    }
   }
 }
 

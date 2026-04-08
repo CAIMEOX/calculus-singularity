@@ -23,6 +23,11 @@ pub fn download_text(
 }
 
 ///|
+pub fn sync_dark_mode(enabled : Bool) -> @rabbita.Cmd {
+  @cmd.custom_cmd(_ => js_sync_dark_mode(enabled))
+}
+
+///|
 #cfg(target="js")
 extern "js" fn js_pick_text_file(
   loaded : (String) -> Unit,
@@ -78,4 +83,14 @@ extern "js" fn js_download_text(
   #|   anchor.click();
   #|   anchor.remove();
   #|   setTimeout(() => URL.revokeObjectURL(url), 0);
+  #| }
+
+///|
+#cfg(target="js")
+extern "js" fn js_sync_dark_mode(enabled : Bool) =
+  #| (enabled) => {
+  #|   try {
+  #|     document.documentElement.classList.toggle("dark", enabled);
+  #|     document.body.classList.toggle("dark", enabled);
+  #|   } catch (_) {}
   #| }

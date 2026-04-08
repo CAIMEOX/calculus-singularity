@@ -14,35 +14,55 @@
     <style>
       :root {
         --bg-0: #f6efe5;
-        --bg-1: #ebe2d5;
         --ink-0: #18120e;
         --panel-bg: rgba(255, 250, 243, 0.78);
+        --panel-bg-strong: rgba(250, 244, 236, 0.94);
         --panel-border: rgba(66, 46, 31, 0.12);
         --panel-shadow: 0 24px 64px rgba(55, 37, 24, 0.14);
-        --stage-bg-top: rgba(255, 250, 243, 0.82);
-        --stage-bg-bottom: rgba(231, 223, 213, 0.94);
-        --frame-bg-top: rgba(35, 28, 24, 0.97);
-        --frame-bg-bottom: rgba(18, 15, 13, 0.97);
-        --target-glow: rgba(214, 137, 52, 0.18);
-        --target-border: rgba(198, 125, 45, 0.38);
-        --accent-soft: rgba(214, 128, 54, 0.18);
-        --sage-soft: rgba(92, 126, 117, 0.14);
+        --stage-bg: rgba(242, 235, 226, 0.92);
+        --frame-bg: #eadfc8;
+        --frame-border: rgba(181, 149, 95, 0.42);
+        --floor-bg: #efe8de;
+        --wall-bg: #92826e;
+        --wall-border: rgba(252, 247, 239, 0.22);
+        --target-bg: #f6ecd7;
+        --target-border: rgba(201, 150, 65, 0.62);
+        --target-inner-border: rgba(255, 247, 210, 0.92);
+        --target-glow: rgba(230, 180, 77, 0.22);
+        --target-pulse: rgba(229, 173, 62, 0.44);
+        --player-bg: #f0c472;
+        --player-border: #9b6c28;
+        --player-glyph: #3c2107;
+        --target-preview-shadow: rgba(241, 201, 115, 0.28);
+        --target-preview-open: rgba(175, 118, 34, 0.92);
+        --grid-minor: rgba(86, 63, 39, 0.06);
+        --grid-major: rgba(86, 63, 39, 0.11);
       }
       .dark {
-        --bg-0: #100d0b;
-        --bg-1: #17120f;
+        --bg-0: #12100d;
         --ink-0: #f5eee5;
-        --panel-bg: rgba(20, 17, 14, 0.8);
-        --panel-border: rgba(244, 234, 219, 0.08);
+        --panel-bg: rgba(24, 21, 17, 0.84);
+        --panel-bg-strong: rgba(31, 27, 22, 0.96);
+        --panel-border: rgba(233, 219, 189, 0.12);
         --panel-shadow: 0 30px 72px rgba(0, 0, 0, 0.4);
-        --stage-bg-top: rgba(28, 22, 19, 0.94);
-        --stage-bg-bottom: rgba(16, 14, 12, 0.98);
-        --frame-bg-top: rgba(18, 15, 13, 0.98);
-        --frame-bg-bottom: rgba(10, 8, 7, 0.98);
-        --target-glow: rgba(214, 153, 73, 0.12);
-        --target-border: rgba(214, 153, 73, 0.28);
-        --accent-soft: rgba(199, 122, 45, 0.14);
-        --sage-soft: rgba(80, 115, 105, 0.12);
+        --stage-bg: rgba(27, 24, 20, 0.96);
+        --frame-bg: #2a261f;
+        --frame-border: rgba(197, 168, 111, 0.3);
+        --floor-bg: #26211c;
+        --wall-bg: #50453a;
+        --wall-border: rgba(244, 227, 194, 0.14);
+        --target-bg: #332a1f;
+        --target-border: rgba(236, 193, 104, 0.78);
+        --target-inner-border: rgba(255, 232, 181, 0.2);
+        --target-glow: rgba(236, 193, 104, 0.3);
+        --target-pulse: rgba(236, 193, 104, 0.42);
+        --player-bg: #cb8d3a;
+        --player-border: #f0c980;
+        --player-glyph: #1d1005;
+        --target-preview-shadow: rgba(240, 205, 130, 0.2);
+        --target-preview-open: rgba(241, 205, 132, 0.94);
+        --grid-minor: rgba(241, 223, 185, 0.045);
+        --grid-major: rgba(241, 223, 185, 0.09);
       }
       html,
       body {
@@ -51,10 +71,7 @@
       body {
         font-family: "Space Grotesk", sans-serif;
         color: var(--ink-0);
-        background:
-          radial-gradient(circle at 0% 0%, var(--accent-soft), transparent 28rem),
-          radial-gradient(circle at 100% 0%, var(--sage-soft), transparent 24rem),
-          linear-gradient(180deg, var(--bg-0) 0%, var(--bg-1) 100%);
+        background: var(--bg-0);
         background-attachment: fixed;
       }
       body::before {
@@ -62,12 +79,14 @@
         position: fixed;
         inset: 0;
         pointer-events: none;
-        opacity: 0.55;
+        opacity: 0.9;
         background-image:
-          linear-gradient(rgba(50, 36, 25, 0.03) 1px, transparent 1px),
-          linear-gradient(90deg, rgba(50, 36, 25, 0.03) 1px, transparent 1px);
-        background-size: 40px 40px;
-        mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.6), transparent 70%);
+          linear-gradient(var(--grid-major) 1px, transparent 1px),
+          linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+          linear-gradient(var(--grid-minor) 1px, transparent 1px),
+          linear-gradient(90deg, var(--grid-minor) 1px, transparent 1px);
+        background-size: 128px 128px, 128px 128px, 32px 32px, 32px 32px;
+        background-position: -1px -1px, -1px -1px, -1px -1px, -1px -1px;
       }
       #root {
         min-height: 100vh;
@@ -91,30 +110,30 @@
         box-shadow: none;
       }
       .game-stage {
-        background: linear-gradient(180deg, var(--stage-bg-top) 0%, var(--stage-bg-bottom) 100%);
+        background: var(--stage-bg);
         border: 1px solid var(--panel-border);
         box-shadow: none;
       }
       .game-grid-frame {
-        background: #2a211c;
-        border: 1px solid rgba(255, 255, 255, 0.08);
+        background: var(--frame-bg);
+        border: 1px solid var(--frame-border);
         box-shadow: none;
       }
       .game-replay-rail {
-        background: rgba(255, 250, 243, 0.82);
+        background: var(--panel-bg-strong);
         border: 1px solid var(--panel-border);
         box-shadow: none;
       }
       .dark .game-replay-rail {
-        background: rgba(23, 20, 17, 0.94);
+        background: var(--panel-bg-strong);
       }
       .game-sidebar-card {
-        background: rgba(255, 252, 247, 0.84);
+        background: var(--panel-bg-strong);
         border: 1px solid var(--panel-border);
         box-shadow: none;
       }
       .dark .game-sidebar-card {
-        background: rgba(24, 20, 17, 0.92);
+        background: var(--panel-bg-strong);
       }
       .board-grid-shell {
         position: relative;
@@ -163,20 +182,37 @@
         transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
       }
       .board-floor {
-        background: #efe8de;
+        background: var(--floor-bg);
         border: none;
         box-shadow: none;
       }
-      .dark .board-floor {
-        background: #1d1814;
-      }
       .board-target {
-        background: #f4ebdc;
+        background: var(--target-bg);
         border: none;
-        box-shadow: inset 0 0 0 1px var(--target-border);
+        box-shadow:
+          inset 0 0 0 1px rgba(255, 245, 217, 0.08),
+          inset 0 0 0 2px var(--target-inner-border);
       }
-      .dark .board-target {
-        background: #2a231d;
+      .board-target::before,
+      .board-target::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      .board-target::before {
+        inset: 2px;
+        border: 1px solid var(--target-border);
+        opacity: 0;
+        animation: board-target-border-fade 2.1s ease-in-out infinite;
+      }
+      .board-target::after {
+        box-shadow:
+          inset 0 0 0 1px rgba(255, 248, 227, 0.16),
+          0 0 0 1px var(--target-glow),
+          0 0 14px var(--target-pulse);
+        opacity: 0;
+        animation: board-target-border-fade 2.1s ease-in-out infinite;
       }
       .board-wall {
         position: absolute;
@@ -185,8 +221,8 @@
         align-items: center;
         justify-content: center;
         container-type: size;
-        background: #171311;
-        border: 1px solid rgba(255, 255, 255, 0.08);
+        background: var(--wall-bg);
+        border: 1px solid var(--wall-border);
         box-shadow: none;
       }
       .board-crate {
@@ -213,15 +249,10 @@
         align-items: center;
         justify-content: center;
         container-type: size;
-        background: #f0c472;
-        border: 1px solid #9b6c28;
-        color: #3c2107;
+        background: var(--player-bg);
+        border: 1px solid var(--player-border);
+        color: var(--player-glyph);
         box-shadow: none;
-      }
-      .dark .player-marker {
-        background: #c88431;
-        border-color: #f2c98b;
-        color: #1d1005;
       }
       .player-symbol {
         display: inline-flex;
@@ -242,16 +273,23 @@
         align-items: center;
         justify-content: center;
         container-type: size;
-        opacity: 0.82;
+        opacity: 0.92;
+        filter: drop-shadow(0 0 0.35rem var(--target-preview-shadow));
       }
       .board-target-preview--open {
-        color: rgba(168, 108, 37, 0.8);
+        color: var(--target-preview-open);
         font-family: "Fraunces", serif;
         font-size: 50cqi;
         line-height: 1;
       }
-      .dark .board-target-preview--open {
-        color: rgba(231, 183, 108, 0.76);
+      @keyframes board-target-border-fade {
+        0%,
+        100% {
+          opacity: 0;
+        }
+        50% {
+          opacity: 1;
+        }
       }
       .board-kind-symbol {
         display: inline-flex;
@@ -374,6 +412,11 @@
       .logic-kind-pill--wall {
         --crate-fill: #1b1714;
         --crate-border: #3b312b;
+        --crate-glyph: #f3eee8;
+      }
+      .dark .logic-kind-pill--wall {
+        --crate-fill: #151210;
+        --crate-border: #4a3e35;
         --crate-glyph: #f3eee8;
       }
     </style>

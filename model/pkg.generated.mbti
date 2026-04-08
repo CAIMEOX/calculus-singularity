@@ -34,6 +34,8 @@ pub fn load_level(String) -> Level?
 
 pub fn load_replay(String) -> ReplayData?
 
+pub fn load_shared_level(String) -> Level?
+
 pub fn model_boxes(GameModel) -> Array[Box]
 
 pub fn model_height(GameModel) -> Int
@@ -61,6 +63,8 @@ pub fn rev_backup(GameModel) -> Array[Backup]
 pub fn save_level(Level) -> String
 
 pub fn save_replay(Int, Int, Array[Direction]) -> String
+
+pub fn save_shared_level(Level) -> String
 
 pub fn undo(GameModel) -> GameModel
 
