@@ -217,6 +217,73 @@ fn cell_floor_class(target : Target?) -> String {
 }
 
 ///|
+fn has_wall_at(
+  width : Int,
+  height : Int,
+  boxes : Array[Box],
+  lookup : BoardLookup,
+  x : Int,
+  y : Int,
+) -> Bool {
+  guard x >= 0 && x < width && y >= 0 && y < height else { return false }
+  match find_box_at(width, boxes, lookup, { x, y }) {
+    Some(box) => is_wall_kind(box.kind)
+    None => false
+  }
+}
+
+///|
+fn wall_class(
+  width : Int,
+  height : Int,
+  boxes : Array[Box],
+  lookup : BoardLookup,
+  pos : Position,
+) -> String {
+  let join_top = if has_wall_at(width, height, boxes, lookup, pos.x, pos.y - 1) {
+    " board-wall--join-top"
+  } else {
+    ""
+  }
+  let join_right = if has_wall_at(
+    width,
+    height,
+    boxes,
+    lookup,
+    pos.x + 1,
+    pos.y,
+  ) {
+    " board-wall--join-right"
+  } else {
+    ""
+  }
+  let join_bottom = if has_wall_at(
+    width,
+    height,
+    boxes,
+    lookup,
+    pos.x,
+    pos.y + 1,
+  ) {
+    " board-wall--join-bottom"
+  } else {
+    ""
+  }
+  let join_left = if has_wall_at(width, height, boxes, lookup, pos.x - 1, pos.y) {
+    " board-wall--join-left"
+  } else {
+    ""
+  }
+  "board-wall\{join_top}\{join_right}\{join_bottom}\{join_left}"
+}
+
+///|
+fn board_cell_class(target : Target?, is_wall : Bool) -> String {
+  let wall_host = if is_wall { " board-cell--wall-host" } else { "" }
+  "\{cell_floor_class(target)}\{wall_host}"
+}
+
+///|
 fn board_entity_translate(piece : BoardRenderPiece) -> String {
   "transform: translate(\{piece.translateX}%, \{piece.translateY}%);"
 }
@@ -384,11 +451,16 @@ fn board_grid_view(
       match box {
         Some(_) =>
           if is_wall {
-            cell_children.push(@html.div(class="board-wall", empty_children))
+            cell_children.push(
+              @html.div(
+                class=wall_class(width, height, boxes, lookup, pos),
+                empty_children,
+              ),
+            )
           }
         None => ()
       }
-      cells.push(@html.div(class=cell_floor_class(target), cell_children))
+      cells.push(@html.div(class=board_cell_class(target, is_wall), cell_children))
     }
   }
   let (shell_class, shell_style) = match fit {
@@ -638,16 +710,22 @@ fn editor_grid_view(
         _ => ()
       }
       match box {
-        Some(b) => {
-          let box_class = if is_wall {
-            "board-wall"
+        Some(b) =>
+          if is_wall {
+            cell_children.push(
+              @html.div(
+                class=wall_class(width, height, boxes, lookup, pos),
+                empty_children,
+              ),
+            )
           } else {
-            crate_class(b.kind, false)
+            cell_children.push(
+              @html.div(
+                class=crate_class(b.kind, false),
+                entity_badge(b.kind, compact=true),
+              ),
+            )
           }
-          cell_children.push(
-            @html.div(class=box_class, entity_badge(b.kind, compact=true)),
-          )
-        }
         None => ()
       }
       if is_player {
@@ -662,7 +740,7 @@ fn editor_grid_view(
         dispatch(EditorApplyCell(pos))
       })
       let class_name = "cursor-pointer hover:ring-1 hover:ring-stone-500/60 " +
-        cell_floor_class(target)
+        board_cell_class(target, is_wall)
       cells.push(@html.div(class=class_name, attrs~, cell_children))
     }
   }

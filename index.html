@@ -181,6 +181,10 @@
         overflow: hidden;
         transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
       }
+      .board-cell--wall-host {
+        overflow: visible;
+        z-index: 1;
+      }
       .board-floor {
         background: var(--floor-bg);
         border: none;
@@ -224,6 +228,23 @@
         background: var(--wall-bg);
         border: 1px solid var(--wall-border);
         box-shadow: none;
+        z-index: 1;
+      }
+      .board-wall--join-top {
+        top: -1px;
+        border-top-color: transparent;
+      }
+      .board-wall--join-right {
+        right: -1px;
+        border-right-color: transparent;
+      }
+      .board-wall--join-bottom {
+        bottom: -1px;
+        border-bottom-color: transparent;
+      }
+      .board-wall--join-left {
+        left: -1px;
+        border-left-color: transparent;
       }
       .board-crate {
         position: absolute;
