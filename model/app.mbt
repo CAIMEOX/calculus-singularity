@@ -133,13 +133,44 @@ fn token_box(id : String, token : ToolToken, x : Int, y : Int) -> Box {
 }
 
 ///|
+fn space_box(id : String, space : Int, x : Int, y : Int) -> Box {
+  { id, kind: SpaceBox(space), position: pos(x, y) }
+}
+
+///|
 fn goal(id : String, formula : Formula, x : Int, y : Int) -> Target {
   { id, position: pos(x, y), requiredKind: Some(Term(formula)) }
 }
 
 ///|
+priv struct RootLevelDef {
+  id : Int
+  name : String
+  description : String
+  width : Int
+  height : Int
+  playerStart : Position
+  boxes : Array[Box]
+  targets : Array[Target]
+}
+
+///|
+fn single_space_level(def : RootLevelDef) -> Level {
+  make_single_space_level(
+    def.id,
+    def.name,
+    def.description,
+    def.width,
+    def.height,
+    def.playerStart,
+    def.boxes,
+    def.targets,
+  )
+}
+
+///|
 fn level_axiom() -> Level {
-  {
+  single_space_level({
     id: 1,
     name: "Axiom",
     description: "Push Atom A into A's target.",
@@ -160,12 +191,12 @@ fn level_axiom() -> Level {
       term_box("box_1_1", atom("A"), 1, 1),
     ],
     targets: [goal("target_4_1", atom("A"), 4, 1)],
-  }
+  })
 }
 
 ///|
 fn level_introduction_and() -> Level {
-  {
+  single_space_level({
     id: 2,
     name: "Axiom of Conjunction",
     description: "Push Atom A into Atom B against the wall to form (A ∧ B).",
@@ -187,12 +218,12 @@ fn level_introduction_and() -> Level {
       term_box("box_2_1", atom("B"), 2, 1),
     ],
     targets: [goal("target_3_1", conj(atom("A"), atom("B")), 3, 1)],
-  }
+  })
 }
 
 ///|
 fn level_implication() -> Level {
-  {
+  single_space_level({
     id: 3,
     name: "Implication",
     description: "Use the implication box to derive 'X' from 'A'.",
@@ -206,12 +237,12 @@ fn level_implication() -> Level {
       wall_box("box_11", 4, 1),
     ],
     targets: [goal("target_0", atom("X"), 2, 1)],
-  }
+  })
 }
 
 ///|
 fn level_composition() -> Level {
-  {
+  single_space_level({
     id: 4,
     name: "Composition",
     description: "Implication can be composed!",
@@ -232,7 +263,7 @@ fn level_composition() -> Level {
       wall_box("box_40", 1, 4),
     ],
     targets: [goal("target_0", atom("C"), 4, 3)],
-  }
+  })
 }
 
 ///|
@@ -240,7 +271,7 @@ fn level_maze() -> Level {
   let a = atom("A")
   let y = atom("Y")
   let z = atom("Z")
-  {
+  single_space_level({
     id: 5,
     name: "Maze",
     description: "Order does matter",
@@ -277,7 +308,7 @@ fn level_maze() -> Level {
       wall_box("box_52", 6, 2),
     ],
     targets: [goal("target_0", z, 2, 1)],
-  }
+  })
 }
 
 ///|
@@ -286,7 +317,7 @@ fn level_symmetry() -> Level {
   let b = atom("B")
   let c = atom("C")
   let z = atom("Z")
-  {
+  single_space_level({
     id: 6,
     name: "Symmetry",
     description: "And is not commutative by default.",
@@ -317,12 +348,12 @@ fn level_symmetry() -> Level {
       term_box("box_22", imp(conj(c, conj(b, a)), z), 5, 1),
     ],
     targets: [goal("target_0", conj(a, b), 3, 5)],
-  }
+  })
 }
 
 ///|
 fn level_elimination_and() -> Level {
-  {
+  single_space_level({
     id: 7,
     name: "Elimination And",
     description: "Extract components from an 'A ∧ B' box.",
@@ -356,7 +387,7 @@ fn level_elimination_and() -> Level {
       wall_box("box_28", 2, 4),
     ],
     targets: [goal("target_0", atom("B"), 4, 1)],
-  }
+  })
 }
 
 ///|
@@ -364,7 +395,7 @@ fn level_assoc() -> Level {
   let a = atom("A")
   let b = atom("B")
   let c = atom("C")
-  {
+  single_space_level({
     id: 8,
     name: "Associativity",
     description: "Proposition as resource.",
@@ -388,12 +419,12 @@ fn level_assoc() -> Level {
       wall_box("box_22", 4, 1),
     ],
     targets: [goal("target_0", conj(a, conj(b, c)), 4, 0)],
-  }
+  })
 }
 
 ///|
 fn level_introduction_neg() -> Level {
-  {
+  single_space_level({
     id: 9,
     name: "Introduction Negation",
     description: "¬ box can be combined with other box.",
@@ -411,7 +442,7 @@ fn level_introduction_neg() -> Level {
       wall_box("box_3_1", 3, 1),
     ],
     targets: [goal("target_0", neg(atom("A")), 0, 1)],
-  }
+  })
 }
 
 ///|
@@ -421,7 +452,7 @@ fn level_double_negation() -> Level {
   let p = atom("P")
   let q = atom("Q")
   let not_not_ab = neg(neg(conj(neg(a), neg(b))))
-  {
+  single_space_level({
     id: 10,
     name: "Double Negation",
     description: "¬(¬A) is not equivalent to A",
@@ -441,14 +472,14 @@ fn level_double_negation() -> Level {
       wall_box("box_25", 0, 3),
     ],
     targets: [goal("target_4_1", q, 4, 1)],
-  }
+  })
 }
 
 ///|
 fn level_multi_goals() -> Level {
   let p = atom("P")
   let q = atom("Q")
-  {
+  single_space_level({
     id: 11,
     name: "Multi Goals",
     description: "One more grid",
@@ -483,14 +514,14 @@ fn level_multi_goals() -> Level {
       wall_box("box_31", 0, 5),
     ],
     targets: [goal("target_2_1", p, 2, 1), goal("target_1_3", q, 1, 3)],
-  }
+  })
 }
 
 ///|
 fn level_heart() -> Level {
   let x = atom("X")
   let y = atom("Y")
-  {
+  single_space_level({
     id: 12,
     name: "Heart",
     description: "Around the corner",
@@ -536,7 +567,7 @@ fn level_heart() -> Level {
       wall_box("box_38", 7, 0),
     ],
     targets: [goal("target_2_6", x, 2, 6), goal("target_3_6", y, 3, 6)],
-  }
+  })
 }
 
 ///|
@@ -546,7 +577,7 @@ fn level_how_did_we_get_here() -> Level {
   let p = atom("P")
   let r = atom("R")
   let s = atom("S")
-  {
+  single_space_level({
     id: 13,
     name: "How Did We Get Here? (by Asterless)",
     description: "Loop and swap out",
@@ -572,7 +603,7 @@ fn level_how_did_we_get_here() -> Level {
       goal("target_0_0", neg(p), 0, 0),
       goal("target_3_0", conj(s, r), 3, 0),
     ],
-  }
+  })
 }
 
 ///|
@@ -580,7 +611,7 @@ fn level_introduction_or() -> Level {
   let a = atom("A")
   let b = atom("B")
   let q = atom("Q")
-  {
+  single_space_level({
     id: 14,
     name: "Introduction Or",
     description: "Build A ∨ B, then combine two branches into one proof.",
@@ -615,7 +646,62 @@ fn level_introduction_or() -> Level {
       term_box("box_imp_bq", imp(b, q), 4, 2),
     ],
     targets: [goal("target_5_1", q, 5, 1)],
-  }
+  })
+}
+
+///|
+fn level_spacebox_sandbox() -> Level {
+  make_space_level(
+    15,
+    "SpaceBox Sandbox",
+    "Push the room-box to its target. Nested entry is not enabled yet.",
+    0,
+    { space: 0, pos: pos(1, 1) },
+    [
+      {
+        width: 6,
+        height: 4,
+        openings: { top: None, right: None, bottom: None, left: None },
+        boxes: [
+          wall_box("box_0_0", 0, 0),
+          wall_box("box_1_0", 1, 0),
+          wall_box("box_2_0", 2, 0),
+          wall_box("box_3_0", 3, 0),
+          wall_box("box_4_0", 4, 0),
+          wall_box("box_5_0", 5, 0),
+          wall_box("box_0_1", 0, 1),
+          wall_box("box_5_1", 5, 1),
+          wall_box("box_0_2", 0, 2),
+          wall_box("box_5_2", 5, 2),
+          wall_box("box_0_3", 0, 3),
+          wall_box("box_1_3", 1, 3),
+          wall_box("box_2_3", 2, 3),
+          wall_box("box_3_3", 3, 3),
+          wall_box("box_4_3", 4, 3),
+          wall_box("box_5_3", 5, 3),
+          space_box("space_1_box", 1, 2, 1),
+        ],
+        targets: [
+          {
+            id: "target_space_1",
+            position: pos(4, 1),
+            requiredKind: Some(SpaceBox(1)),
+          },
+        ],
+      },
+      {
+        width: 4,
+        height: 4,
+        openings: { top: None, right: None, bottom: None, left: Some(1) },
+        boxes: [
+          wall_box("inner_wall", 3, 0),
+          term_box("inner_a", atom("A"), 1, 1),
+          token_box("inner_pi1", Pi1, 2, 2),
+        ],
+        targets: [],
+      },
+    ],
+  )
 }
 
 ///|
@@ -634,6 +720,7 @@ let levels : Array[Level] = [
   level_heart(),
   level_how_did_we_get_here(),
   level_introduction_or(),
+  level_spacebox_sandbox(),
 ]
 
 ///|

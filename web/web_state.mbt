@@ -23,6 +23,7 @@ using @model {
   load_level,
   load_replay,
   load_shared_level,
+  make_single_space_level,
   model_boxes,
   model_height,
   model_input_history,
@@ -67,6 +68,7 @@ priv enum EditorBuilder {
   AtomBuilder
   Pi1Builder
   Pi2Builder
+  SpaceBuilder
   AndBuilder
   OrBuilder
   ImplBuilder
@@ -80,6 +82,7 @@ priv struct EditorModel {
   tool : Tool
   builder : EditorBuilder
   atomName : String
+  spaceIndexText : String
   formulaText : String
 }
 
@@ -181,6 +184,7 @@ priv enum AppMsg {
   EditorSetTool(Tool)
   EditorSetBuilder(String)
   EditorSetAtomName(String)
+  EditorSetSpaceIndex(String)
   EditorSetFormulaText(String)
   EditorApplyCell(Position)
   EditorUndo
@@ -204,6 +208,7 @@ fn initial_editor_model() -> EditorModel {
     tool: WallTool,
     builder: AtomBuilder,
     atomName: "A",
+    spaceIndexText: "0",
     formulaText: "A & B",
   }
 }
@@ -819,6 +824,14 @@ fn builder_supports_formula_input(builder : EditorBuilder) -> Bool {
 }
 
 ///|
+fn builder_supports_space_input(builder : EditorBuilder) -> Bool {
+  match builder {
+    SpaceBuilder => true
+    _ => false
+  }
+}
+
+///|
 fn default_formula_text(builder : EditorBuilder) -> String {
   match builder {
     OrBuilder => "A | B"
@@ -1003,6 +1016,16 @@ fn parse_formula_text(text : String) -> Formula? {
 }
 
 ///|
+fn parse_space_index_text(text : String) -> Int? {
+  let value = @string.parse_int(text[:], base=10) catch { _ => -1 }
+  if value >= 0 {
+    Some(value)
+  } else {
+    None
+  }
+}
+
+///|
 fn selected_entity_kind(editor : EditorModel) -> EntityKind? {
   match editor.builder {
     AtomBuilder =>
@@ -1011,6 +1034,11 @@ fn selected_entity_kind(editor : EditorModel) -> EntityKind? {
       )
     Pi1Builder => Some(Token(Pi1))
     Pi2Builder => Some(Token(Pi2))
+    SpaceBuilder =>
+      match parse_space_index_text(editor.spaceIndexText) {
+        Some(index) => Some(SpaceBox(index))
+        None => None
+      }
     _ =>
       match parse_formula_text(editor.formulaText) {
         Some(formula) => Some(Term(formula))
@@ -1024,6 +1052,7 @@ fn editor_builder_from_value(value : String) -> EditorBuilder {
   match value {
     "pi1" => Pi1Builder
     "pi2" => Pi2Builder
+    "space" => SpaceBuilder
     "and" => AndBuilder
     "or" => OrBuilder
     "impl" => ImplBuilder
@@ -1033,10 +1062,13 @@ fn editor_builder_from_value(value : String) -> EditorBuilder {
 }
 
 ///|
-fn editor_formula_error(editor : EditorModel) -> String? {
+fn editor_piece_error(editor : EditorModel) -> String? {
   if builder_supports_formula_input(editor.builder) &&
     parse_formula_text(editor.formulaText) is None {
     Some("Use A -> B, A & B, A | B, !A")
+  } else if builder_supports_space_input(editor.builder) &&
+    parse_space_index_text(editor.spaceIndexText) is None {
+    Some("Use a non-negative space index.")
   } else {
     None
   }
@@ -1156,24 +1188,24 @@ fn editor_from_live_board(model : AppModel) -> Level {
   let base = current_or_editor_level(model)
   let level_id = model_level_id(game)
   let is_builtin = is_builtin_level(level_id)
-  {
-    id: if is_builtin {
+  make_single_space_level(
+    if is_builtin {
       now_millis()
     } else {
       model.editor.level.id
     },
-    name: if is_builtin {
+    if is_builtin {
       "\{base.name} (Remix)"
     } else {
       model.editor.level.name
     },
-    description: base.description,
-    width: model_width(game),
-    height: model_height(game),
-    playerStart: model_player(game),
-    boxes: model_boxes(game).copy(),
-    targets: model_targets(game),
-  }
+    base.description,
+    model_width(game),
+    model_height(game),
+    model_player(game),
+    model_boxes(game).copy(),
+    model_targets(game),
+  )
 }
 
 ///|

@@ -27,6 +27,7 @@ fn entity_symbol(kind : EntityKind) -> String {
     Term(Neg(_)) => "¬"
     Token(Pi1) => "π₁"
     Token(Pi2) => "π₂"
+    SpaceBox(index) => if index < 10 { "\{index}" } else { "S\{index}" }
   }
 }
 
@@ -84,6 +85,7 @@ fn entity_text(kind : EntityKind) -> String {
     Term(formula) => formula_text_prec(formula, 0)
     Token(Pi1) => "π₁"
     Token(Pi2) => "π₂"
+    SpaceBox(index) => "Space \{index}"
   }
 }
 
@@ -92,6 +94,7 @@ fn entity_symbol_class(kind : EntityKind) -> String {
   let size_class = match kind {
     Term(Atom(name)) if name.length() > 1 => "board-kind-symbol--wide"
     Token(Pi1) | Token(Pi2) => "board-kind-symbol--wide"
+    SpaceBox(index) if index >= 10 => "board-kind-symbol--wide"
     _ => "board-kind-symbol--single"
   }
   let tone_class = match kind {
@@ -103,6 +106,7 @@ fn entity_symbol_class(kind : EntityKind) -> String {
     Term(Neg(_)) => "board-kind-symbol--neg"
     Token(Pi1) => "board-kind-symbol--pi1"
     Token(Pi2) => "board-kind-symbol--pi2"
+    SpaceBox(_) => "board-kind-symbol--space"
   }
   "board-kind-symbol \{size_class} \{tone_class}"
 }
@@ -118,6 +122,7 @@ fn entity_pill_class(kind : EntityKind) -> String {
     Term(Neg(_)) => "logic-kind-pill--neg"
     Token(Pi1) => "logic-kind-pill--pi1"
     Token(Pi2) => "logic-kind-pill--pi2"
+    SpaceBox(_) => "logic-kind-pill--space"
   }
   "logic-kind-pill \{tone_class}"
 }
@@ -132,6 +137,7 @@ fn crate_class(kind : EntityKind, hovered : Bool) -> String {
     Term(Neg(_)) => "board-crate--neg"
     Token(Pi1) => "board-crate--pi1"
     Token(Pi2) => "board-crate--pi2"
+    SpaceBox(_) => "board-crate--space"
     Wall => "board-crate--wall"
   }
   if hovered {
@@ -621,6 +627,7 @@ fn editor_builder_symbol(
     AtomBuilder => if editor.atomName == "" { "A" } else { editor.atomName }
     Pi1Builder => "π₁"
     Pi2Builder => "π₂"
+    SpaceBuilder => "□"
     AndBuilder => "∧"
     OrBuilder => "∨"
     ImplBuilder => "→"
@@ -634,6 +641,7 @@ fn editor_builder_name(builder : EditorBuilder) -> String {
     AtomBuilder => "Atom"
     Pi1Builder => "π₁"
     Pi2Builder => "π₂"
+    SpaceBuilder => "Space"
     AndBuilder => "And"
     OrBuilder => "Or"
     ImplBuilder => "Implication"
@@ -647,6 +655,7 @@ fn editor_builder_value(builder : EditorBuilder) -> String {
     AtomBuilder => "atom"
     Pi1Builder => "pi1"
     Pi2Builder => "pi2"
+    SpaceBuilder => "space"
     AndBuilder => "and"
     OrBuilder => "or"
     ImplBuilder => "impl"
@@ -792,7 +801,7 @@ fn editor_sidebar(
   dispatch : @rabbita.Dispatch[AppMsg],
 ) -> @html.Html {
   let editor = model.editor
-  let formula_error = editor_formula_error(editor)
+  let piece_error = editor_piece_error(editor)
   @html.div(class="w-full space-y-4", [
     @html.div(class="game-sidebar-card p-3", [
       @html.div(class="mb-3 flex items-center justify-between gap-3", [
@@ -828,6 +837,7 @@ fn editor_sidebar(
         editor_builder_button(dispatch, editor, AtomBuilder),
         editor_builder_button(dispatch, editor, Pi1Builder),
         editor_builder_button(dispatch, editor, Pi2Builder),
+        editor_builder_button(dispatch, editor, SpaceBuilder),
         editor_builder_button(dispatch, editor, AndBuilder),
         editor_builder_button(dispatch, editor, OrBuilder),
         editor_builder_button(dispatch, editor, ImplBuilder),
@@ -847,6 +857,28 @@ fn editor_sidebar(
             empty_children,
           ),
         ])
+      } else if builder_supports_space_input(editor.builder) {
+        @html.div(class="mt-3 space-y-1", [
+          @html.label(
+            class="hud-label text-[11px] uppercase tracking-[0.2em] text-stone-500",
+            "Space Index",
+          ),
+          @html.input(
+            class="w-full border border-stone-300/70 bg-white/70 px-3 py-2 text-center text-sm font-semibold text-stone-900 outline-none transition focus:border-stone-900 dark:border-stone-700 dark:bg-stone-900/60 dark:text-stone-100 dark:focus:border-stone-100",
+            value=editor.spaceIndexText,
+            on_input=dispatch.map(value => EditorSetSpaceIndex(value)),
+            empty_children,
+          ),
+          match piece_error {
+            Some(message) =>
+              @html.p(class="text-xs text-rose-700 dark:text-rose-300", message)
+            None =>
+              @html.p(
+                class="text-xs text-stone-500 dark:text-stone-400",
+                "Index into level.spaces. Root space is 0.",
+              )
+          },
+        ])
       } else if builder_supports_formula_input(editor.builder) {
         @html.div(class="mt-3 space-y-1", [
           @html.label(
@@ -860,7 +892,7 @@ fn editor_sidebar(
             on_input=dispatch.map(value => EditorSetFormulaText(value)),
             empty_children,
           ),
-          match formula_error {
+          match piece_error {
             Some(message) =>
               @html.p(class="text-xs text-rose-700 dark:text-rose-300", message)
             None =>

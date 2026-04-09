@@ -1,5 +1,45 @@
 ///|
-const SHARE_LEVEL_VERSION = 1
+const SHARE_LEVEL_VERSION = 2
+
+///|
+fn share_optional_int_json(value : Int?) -> Json {
+  match value {
+    Some(number) => Json::number(number.to_double())
+    None => Json::null()
+  }
+}
+
+///|
+fn share_optional_int_from_json(json : Json) -> Int? {
+  match json {
+    Null => None
+    _ => share_int(json)
+  }
+}
+
+///|
+fn share_openings_json(openings : SpaceOpenings) -> Json {
+  Json::array([
+    share_optional_int_json(openings.top),
+    share_optional_int_json(openings.right),
+    share_optional_int_json(openings.bottom),
+    share_optional_int_json(openings.left),
+  ])
+}
+
+///|
+fn share_openings_from_json(json : Json) -> SpaceOpenings? {
+  match json {
+    [top, right, bottom, left] =>
+      Some({
+        top: share_optional_int_from_json(top),
+        right: share_optional_int_from_json(right),
+        bottom: share_optional_int_from_json(bottom),
+        left: share_optional_int_from_json(left),
+      })
+    _ => None
+  }
+}
 
 ///|
 fn share_formula_json(formula : Formula) -> Json {
@@ -63,6 +103,8 @@ fn share_entity_json(kind : EntityKind) -> Json {
     Token(Pi2) => Json::array([Json::number(1.0), Json::number(1.0)])
     Term(formula) =>
       Json::array([Json::number(2.0), share_formula_json(formula)])
+    SpaceBox(index) =>
+      Json::array([Json::number(3.0), Json::number(index.to_double())])
   }
 }
 
@@ -78,6 +120,11 @@ fn share_entity_from_json(json : Json) -> EntityKind? {
       match share_formula_from_json(formula) {
         Some(parsed) => Some(Term(parsed))
         None => None
+      }
+    [Number(tag, ..), index] if tag == 3.0 =>
+      match share_int(index) {
+        Some(value) if value >= 0 => Some(SpaceBox(value))
+        _ => None
       }
     _ => None
   }
@@ -105,18 +152,30 @@ fn share_target_json(target : Target) -> Json {
 }
 
 ///|
+fn share_space_json(space : Space) -> Json {
+  {
+    "w": space.width,
+    "h": space.height,
+    "o": share_openings_json(space.openings),
+    "b": space.boxes.map(share_box_json),
+    "t": space.targets.map(share_target_json),
+  }
+}
+
+///|
 fn share_level_json(level : Level) -> Json {
-  let boxes = level.boxes.map(share_box_json)
-  let targets = level.targets.map(share_target_json)
+  let spaces = level.spaces.map(share_space_json)
   {
     "v": SHARE_LEVEL_VERSION,
     "n": level.name,
     "d": level.description,
-    "w": level.width,
-    "h": level.height,
-    "p": [level.playerStart.x, level.playerStart.y],
-    "b": boxes,
-    "t": targets,
+    "r": level.rootSpace,
+    "p": [
+      level.playerStartLoc.space,
+      level.playerStartLoc.pos.x,
+      level.playerStartLoc.pos.y,
+    ],
+    "s": spaces,
   }
 }
 
@@ -194,46 +253,81 @@ fn share_targets_from_json(jsons : Array[Json]) -> Array[Target]? {
 }
 
 ///|
+fn share_space_from_json(json : Json) -> Space? {
+  match json {
+    {
+      "w": width_json,
+      "h": height_json,
+      "o": openings_json,
+      "b": Array(box_jsons),
+      "t": Array(target_jsons),
+      ..
+    } =>
+      match
+        (
+          share_int(width_json),
+          share_int(height_json),
+          share_openings_from_json(openings_json),
+          share_boxes_from_json(box_jsons),
+          share_targets_from_json(target_jsons),
+        ) {
+        (Some(width), Some(height), Some(openings), Some(boxes), Some(targets)) =>
+          Some({ width, height, openings, boxes, targets })
+        _ => None
+      }
+    _ => None
+  }
+}
+
+///|
+fn share_spaces_from_json(jsons : Array[Json]) -> Array[Space]? {
+  let spaces : Array[Space] = []
+  for i in 0..<jsons.length() {
+    match share_space_from_json(jsons[i]) {
+      Some(space) => spaces.push(space)
+      None => return None
+    }
+  }
+  Some(spaces)
+}
+
+///|
 fn share_level_from_json(json : Json) -> Level? {
   match json {
     {
       "v": Number(version, ..),
       "n": String(name),
       "d": String(description),
-      "w": width_json,
-      "h": height_json,
-      "p": [player_x_json, player_y_json],
-      "b": Array(box_jsons),
-      "t": Array(target_jsons),
+      "r": root_space_json,
+      "p": [player_space_json, player_x_json, player_y_json],
+      "s": Array(space_jsons),
       ..
     } if version == SHARE_LEVEL_VERSION.to_double() =>
       match
         (
-          share_int(width_json),
-          share_int(height_json),
+          share_int(root_space_json),
+          share_int(player_space_json),
           share_int(player_x_json),
           share_int(player_y_json),
-          share_boxes_from_json(box_jsons),
-          share_targets_from_json(target_jsons),
+          share_spaces_from_json(space_jsons),
         ) {
         (
-          Some(width),
-          Some(height),
+          Some(root_space),
+          Some(player_space),
           Some(player_x),
           Some(player_y),
-          Some(boxes),
-          Some(targets),
+          Some(spaces),
         ) =>
-          Some({
-            id: 0,
-            name,
-            description,
-            width,
-            height,
-            playerStart: { x: player_x, y: player_y },
-            boxes,
-            targets,
-          })
+          Some(
+            make_space_level(
+              0,
+              name,
+              description,
+              root_space,
+              { space: player_space, pos: { x: player_x, y: player_y } },
+              spaces,
+            ),
+          )
         _ => None
       }
     _ => None

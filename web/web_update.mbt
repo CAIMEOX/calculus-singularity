@@ -436,6 +436,13 @@ fn app_update(
             editor: { ..model.editor, atomName: atom_name },
           }),
         )
+      EditorSetSpaceIndex(space_index_text) =>
+        no_cmd(
+          clear_notice({
+            ..model,
+            editor: { ..model.editor, spaceIndexText: space_index_text },
+          }),
+        )
       EditorSetFormulaText(formula_text) =>
         no_cmd(
           clear_notice({
@@ -456,7 +463,7 @@ fn app_update(
               dispatch,
               model,
               Error,
-              "Invalid formula. Use A -> B, A & B, A | B, !A.",
+              "Invalid piece input. Use A -> B, A & B, A | B, !A, or a non-negative space index.",
             )
         }
       EditorUndo => no_cmd(clear_notice(editor_undo(model)))

@@ -5,19 +5,108 @@ let counter : Ref[Int] = @ref.new(10000)
 const MAX_SIZE = 30
 
 ///|
+fn closed_space_openings() -> SpaceOpenings {
+  { top: None, right: None, bottom: None, left: None }
+}
+
+///|
+pub fn make_space_level(
+  id : Int,
+  name : String,
+  description : String,
+  root_space : Int,
+  player_start : LocatedPosition,
+  spaces : Array[Space],
+) -> Level {
+  let safe_root = if root_space >= 0 && root_space < spaces.length() {
+    root_space
+  } else {
+    0
+  }
+  let root = spaces[safe_root]
+  {
+    id,
+    name,
+    description,
+    width: root.width,
+    height: root.height,
+    playerStart: if player_start.space == safe_root {
+      player_start.pos
+    } else {
+      { x: 0, y: 0 }
+    },
+    rootSpace: safe_root,
+    playerStartLoc: player_start,
+    boxes: root.boxes,
+    targets: root.targets,
+    spaces,
+  }
+}
+
+///|
+pub fn make_single_space_level(
+  id : Int,
+  name : String,
+  description : String,
+  width : Int,
+  height : Int,
+  player_start : Position,
+  boxes : Array[Box],
+  targets : Array[Target],
+) -> Level {
+  let root_space = {
+    width,
+    height,
+    openings: closed_space_openings(),
+    boxes,
+    targets,
+  }
+  make_space_level(id, name, description, 0, { space: 0, pos: player_start }, [
+    root_space,
+  ])
+}
+
+///|
+fn level_root_space(level : Level) -> Space {
+  level.spaces[level.rootSpace]
+}
+
+///|
+fn sync_root_space(
+  level : Level,
+  space : Space,
+  player_start? : Position = level.playerStart,
+) -> Level {
+  let spaces = level.spaces.copy()
+  if level.rootSpace >= 0 && level.rootSpace < spaces.length() {
+    spaces.set(level.rootSpace, space)
+  }
+  {
+    ..level,
+    width: space.width,
+    height: space.height,
+    playerStart: player_start,
+    playerStartLoc: { space: level.rootSpace, pos: player_start },
+    boxes: space.boxes,
+    targets: space.targets,
+    spaces,
+  }
+}
+
+///|
 pub fn Level::new_level() -> Level {
   let id = counter.val
   counter.val = counter.val + 1
-  {
+  make_single_space_level(
     id,
-    name: "New Level",
-    description: "Description",
-    width: 8,
-    height: 8,
-    playerStart: { x: 1, y: 1 },
-    boxes: [],
-    targets: [],
-  }
+    "New Level",
+    "Description",
+    8,
+    8,
+    { x: 1, y: 1 },
+    [],
+    [],
+  )
 }
 
 ///|
@@ -45,14 +134,18 @@ pub fn Level::resize_level(level : Level, dim : Dim, val : Int) -> Level {
     Y if level.playerStart.y >= v => { x: level.playerStart.x, y: v - 1 }
     _ => level.playerStart
   }
-  {
-    ..level,
-    width: dim.run(v, level.width),
-    height: dim.run(level.height, v),
-    boxes,
-    targets,
-    playerStart,
-  }
+  let root = level_root_space(level)
+  sync_root_space(
+    level,
+    {
+      ..root,
+      width: dim.run(v, level.width),
+      height: dim.run(level.height, v),
+      boxes,
+      targets,
+    },
+    player_start=playerStart,
+  )
 }
 
 ///|
@@ -82,14 +175,18 @@ pub fn Level::insert_grid(level : Level, axis : Dim, offset : Int) -> Level {
   } else {
     p
   }
-  {
-    ..level,
-    width: axis.run(level.width + 1, level.width),
-    height: axis.run(level.height, level.height + 1),
-    boxes,
-    targets,
-    playerStart: pos,
-  }
+  let root = level_root_space(level)
+  sync_root_space(
+    level,
+    {
+      ..root,
+      width: axis.run(level.width + 1, level.width),
+      height: axis.run(level.height, level.height + 1),
+      boxes,
+      targets,
+    },
+    player_start=pos,
+  )
 }
 
 ///|
@@ -117,14 +214,18 @@ pub fn Level::delete_grid(level : Level, axis : Dim) -> Level {
     Y if p.y == max - 1 || p.y > index => { x: p.x, y: p.y - 1 }
     _ => p
   }
-  {
-    ..level,
-    width: axis.run(level.width - 1, level.width),
-    height: axis.run(level.height, level.height - 1),
-    boxes,
-    targets,
-    playerStart,
-  }
+  let root = level_root_space(level)
+  sync_root_space(
+    level,
+    {
+      ..root,
+      width: axis.run(level.width - 1, level.width),
+      height: axis.run(level.height, level.height - 1),
+      boxes,
+      targets,
+    },
+    player_start=playerStart,
+  )
 }
 
 ///|
@@ -135,7 +236,7 @@ pub fn Level::update_cell(
   selected_piece : EntityKind,
 ) -> Level {
   match tool {
-    Player => { ..level, playerStart: pos }
+    Player => sync_root_space(level, level_root_space(level), player_start=pos)
     Box => {
       let boxes = level.boxes.filter(b => b.position != pos)
       boxes.push({
@@ -143,7 +244,8 @@ pub fn Level::update_cell(
         kind: selected_piece,
         position: pos,
       })
-      { ..level, boxes, }
+      let root = level_root_space(level)
+      sync_root_space(level, { ..root, boxes, })
     }
     WallTool => {
       // if the grid is already a wall, remove it, otherwise replace it with a wall
@@ -151,12 +253,14 @@ pub fn Level::update_cell(
       if boxes.length() == level.boxes.length() {
         boxes.push({ id: "box_\{pos.x}_\{pos.y}", kind: Wall, position: pos })
       }
-      { ..level, boxes, }
+      let root = level_root_space(level)
+      sync_root_space(level, { ..root, boxes, })
     }
     Eraser => {
       let new_boxes = level.boxes.filter(b => b.position != pos)
       let new_targets = level.targets.filter(t => t.position != pos)
-      { ..level, boxes: new_boxes, targets: new_targets }
+      let root = level_root_space(level)
+      sync_root_space(level, { ..root, boxes: new_boxes, targets: new_targets })
     }
     Target => {
       let targets = level.targets.filter(t => t.position != pos)
@@ -165,7 +269,8 @@ pub fn Level::update_cell(
         position: pos,
         requiredKind: Some(selected_piece),
       })
-      { ..level, targets, }
+      let root = level_root_space(level)
+      sync_root_space(level, { ..root, targets, })
     }
   }
 }

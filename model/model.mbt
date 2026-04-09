@@ -22,19 +22,25 @@ pub(all) struct Level {
   width : Int
   height : Int
   playerStart : Position
+  rootSpace : Int
+  playerStartLoc : LocatedPosition
   boxes : Array[Box]
   targets : Array[Target]
+  spaces : Array[Space]
 } derive(Eq, ToJson, @json.FromJson)
 
 ///|
 struct Snapshot {
   levelId : Int
+  rootSpace : Int
   width : Int
   height : Int
   player : Position
+  playerLoc : LocatedPosition
   inputHistory : @list.List[Direction]
   boxes : Array[Box]
   targets : FixedArray[Target]
+  spaces : Array[SpaceSnapshot]
   moveCount : Int
   isSolved : Bool
 } derive(Eq)
@@ -47,8 +53,17 @@ pub(all) struct Target {
 } derive(Eq, ToJson, @json.FromJson)
 
 ///|
+struct SpaceSnapshot {
+  boxes : Array[Box]
+} derive(Eq)
+
+///|
 fn Snapshot::copy(self : Snapshot) -> Snapshot {
-  { ..self, boxes: self.boxes.copy() }
+  {
+    ..self,
+    boxes: self.boxes.copy(),
+    spaces: self.spaces.map(space => { boxes: space.boxes.copy() }),
+  }
 }
 
 ///|
@@ -95,6 +110,18 @@ fn snapshot_get_box(
   } else {
     None
   }
+}
+
+///|
+fn snapshot_with_root_boxes(
+  snapshot : Snapshot,
+  boxes : Array[Box],
+) -> Snapshot {
+  let spaces = snapshot.spaces.copy()
+  if snapshot.rootSpace >= 0 && snapshot.rootSpace < spaces.length() {
+    spaces.set(snapshot.rootSpace, { boxes, })
+  }
+  { ..snapshot, boxes, spaces }
 }
 
 ///|
@@ -161,13 +188,17 @@ pub fn compose_entities(
 
 ///|
 pub fn reset_level(level : Level) -> GameModel {
+  let spaces = level.spaces.map(space => { boxes: space.boxes.copy() })
   let snapshot = {
     levelId: level.id,
+    rootSpace: level.rootSpace,
     width: level.width,
     height: level.height,
     player: level.playerStart,
+    playerLoc: level.playerStartLoc,
     boxes: level.boxes.copy(),
     targets: FixedArray::from_array(level.targets),
+    spaces,
     moveCount: 0,
     isSolved: false,
     inputHistory: empty(),
@@ -232,6 +263,7 @@ pub fn update_model(model : GameModel, dir : Direction) -> GameModel {
       snapshot: {
         ..snapshot,
         player: next_pos,
+        playerLoc: { ..snapshot.playerLoc, pos: next_pos },
         inputHistory: cons(dir, snapshot.inputHistory),
         moveCount: snapshot.moveCount + 1,
       },
@@ -283,9 +315,9 @@ fn GameModel::squish(
       remaining_boxes.push(box)
       {
         snapshot: {
-          ..model.snapshot,
+          ..snapshot_with_root_boxes(model.snapshot, remaining_boxes),
           player: pusher_box.position,
-          boxes: remaining_boxes,
+          playerLoc: { ..model.snapshot.playerLoc, pos: pusher_box.position },
           inputHistory: cons(dir, model.snapshot.inputHistory),
           moveCount: model.snapshot.moveCount + 1,
         },
@@ -308,9 +340,12 @@ fn GameModel::push_chain(
   })
   {
     snapshot: {
-      ..model.snapshot,
+      ..snapshot_with_root_boxes(model.snapshot, new_boxes),
       player: model.snapshot.player.get_next_pos(dir),
-      boxes: new_boxes,
+      playerLoc: {
+        ..model.snapshot.playerLoc,
+        pos: model.snapshot.player.get_next_pos(dir),
+      },
       inputHistory: cons(dir, model.snapshot.inputHistory),
       moveCount: model.snapshot.moveCount + 1,
     },

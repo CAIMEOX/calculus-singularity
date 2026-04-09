@@ -18,6 +18,7 @@ pub(all) enum EntityKind {
   Wall
   Term(Formula)
   Token(ToolToken)
+  SpaceBox(Int)
 } derive(Eq, ToJson, @json.FromJson)
 
 ///|
@@ -68,6 +69,7 @@ impl Show for EntityKind with to_string(self) {
     Wall => "Wall"
     Term(formula) => formula.to_string()
     Token(token) => token.to_string()
+    SpaceBox(index) => "Space \{index}"
   }
 }
 

@@ -1,5 +1,5 @@
 ///|
-const SAVED_LEVELS_STORAGE_KEY = "singularity.saved-levels.v2"
+const SAVED_LEVELS_STORAGE_KEY = "singularity.saved-levels.v3"
 
 ///|
 const COMPLETED_LEVELS_STORAGE_KEY = "singularity.completed-levels.v1"

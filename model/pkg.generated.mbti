@@ -36,6 +36,10 @@ pub fn load_replay(String) -> ReplayData?
 
 pub fn load_shared_level(String) -> Level?
 
+pub fn make_single_space_level(Int, String, String, Int, Int, Position, Array[Box], Array[Target]) -> Level
+
+pub fn make_space_level(Int, String, String, Int, LocatedPosition, Array[Space]) -> Level
+
 pub fn model_boxes(GameModel) -> Array[Box]
 
 pub fn model_height(GameModel) -> Int
@@ -98,6 +102,7 @@ pub(all) enum EntityKind {
   Wall
   Term(Formula)
   Token(ToolToken)
+  SpaceBox(Int)
 } derive(Eq, ToJson, @json.FromJson)
 
 pub(all) enum Formula {
@@ -126,14 +131,22 @@ pub(all) struct Level {
   width : Int
   height : Int
   playerStart : Position
+  rootSpace : Int
+  playerStartLoc : LocatedPosition
   boxes : Array[Box]
   targets : Array[Target]
+  spaces : Array[Space]
 } derive(Eq, ToJson, @json.FromJson)
 pub fn Level::delete_grid(Self, Dim) -> Self
 pub fn Level::insert_grid(Self, Dim, Int) -> Self
 pub fn Level::new_level() -> Self
 pub fn Level::resize_level(Self, Dim, Int) -> Self
 pub fn Level::update_cell(Self, Position, Tool, EntityKind) -> Self
+
+pub(all) struct LocatedPosition {
+  space : Int
+  pos : Position
+} derive(Eq, ToJson, @json.FromJson)
 
 pub(all) struct Position {
   x : Int
@@ -147,6 +160,23 @@ pub(all) struct ReplayData {
 } derive(ToJson, @json.FromJson)
 
 type Snapshot derive(Eq)
+
+pub(all) struct Space {
+  width : Int
+  height : Int
+  openings : SpaceOpenings
+  boxes : Array[Box]
+  targets : Array[Target]
+} derive(Eq, ToJson, @json.FromJson)
+
+pub(all) struct SpaceOpenings {
+  top : Int?
+  right : Int?
+  bottom : Int?
+  left : Int?
+} derive(Eq, ToJson, @json.FromJson)
+
+type SpaceSnapshot derive(Eq)
 
 pub(all) struct Target {
   id : String

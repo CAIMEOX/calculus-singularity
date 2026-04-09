@@ -1,5 +1,10 @@
 ///|
-using @model {type Level, load_shared_level, save_shared_level}
+using @model {
+  type Level,
+  load_shared_level,
+  make_space_level,
+  save_shared_level,
+}
 
 ///|
 fn strip_level_ids(level : Level) -> Level {
@@ -8,38 +13,62 @@ fn strip_level_ids(level : Level) -> Level {
     id: 0,
     boxes: level.boxes.map(box => { ..box, id: "" }),
     targets: level.targets.map(target => { ..target, id: "" }),
+    spaces: level.spaces.map(space => {
+      ..space,
+      boxes: space.boxes.map(box => { ..box, id: "" }),
+      targets: space.targets.map(target => { ..target, id: "" }),
+    }),
   }
 }
 
 ///|
 test "shared level codec round-trips a compact draft" {
-  let original : Level = {
-    id: 42,
-    name: "Share Me",
-    description: "Compact URL",
-    width: 6,
-    height: 5,
-    playerStart: { x: 1, y: 2 },
-    boxes: [
-      { id: "a", position: { x: 0, y: 0 }, kind: Wall },
-      { id: "b", position: { x: 2, y: 1 }, kind: Token(Pi1) },
+  let original = make_space_level(
+    42,
+    "Share Me",
+    "Compact URL",
+    0,
+    { space: 0, pos: { x: 1, y: 2 } },
+    [
       {
-        id: "c",
-        position: { x: 4, y: 3 },
-        kind: Term(
-          Implication(Atom("A"), Or(And(Atom("B"), Neg(Atom("C"))), Atom("D"))),
-        ),
+        width: 6,
+        height: 5,
+        openings: { top: None, right: Some(2), bottom: None, left: None },
+        boxes: [
+          { id: "a", position: { x: 0, y: 0 }, kind: Wall },
+          { id: "b", position: { x: 2, y: 1 }, kind: Token(Pi1) },
+          { id: "s", position: { x: 1, y: 3 }, kind: SpaceBox(1) },
+          {
+            id: "c",
+            position: { x: 4, y: 3 },
+            kind: Term(
+              Implication(
+                Atom("A"),
+                Or(And(Atom("B"), Neg(Atom("C"))), Atom("D")),
+              ),
+            ),
+          },
+        ],
+        targets: [
+          {
+            id: "t0",
+            position: { x: 5, y: 4 },
+            requiredKind: Some(Term(Or(And(Atom("A"), Atom("B")), Atom("C")))),
+          },
+          { id: "t1", position: { x: 3, y: 0 }, requiredKind: None },
+        ],
+      },
+      {
+        width: 4,
+        height: 4,
+        openings: { top: None, right: None, bottom: None, left: Some(2) },
+        boxes: [{ id: "inner", position: { x: 1, y: 1 }, kind: Token(Pi2) }],
+        targets: [
+          { id: "inner_target", position: { x: 2, y: 2 }, requiredKind: None },
+        ],
       },
     ],
-    targets: [
-      {
-        id: "t0",
-        position: { x: 5, y: 4 },
-        requiredKind: Some(Term(Or(And(Atom("A"), Atom("B")), Atom("C")))),
-      },
-      { id: "t1", position: { x: 3, y: 0 }, requiredKind: None },
-    ],
-  }
+  )
 
   let encoded = save_shared_level(original)
   assert_false(encoded.contains("+"))
