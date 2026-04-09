@@ -26,14 +26,16 @@ test "shared level codec round-trips a compact draft" {
       {
         id: "c",
         position: { x: 4, y: 3 },
-        kind: Term(Implication(Atom("A"), And(Atom("B"), Neg(Atom("C"))))),
+        kind: Term(
+          Implication(Atom("A"), Or(And(Atom("B"), Neg(Atom("C"))), Atom("D"))),
+        ),
       },
     ],
     targets: [
       {
         id: "t0",
         position: { x: 5, y: 4 },
-        requiredKind: Some(Term(And(Atom("A"), Atom("B")))),
+        requiredKind: Some(Term(Or(And(Atom("A"), Atom("B")), Atom("C")))),
       },
       { id: "t1", position: { x: 3, y: 0 }, requiredKind: None },
     ],

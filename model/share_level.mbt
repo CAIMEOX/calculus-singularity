@@ -18,6 +18,12 @@ fn share_formula_json(formula : Formula) -> Json {
         share_formula_json(left),
         share_formula_json(right),
       ])
+    Or(left, right) =>
+      Json::array([
+        Json::number(3.0),
+        share_formula_json(left),
+        share_formula_json(right),
+      ])
   }
 }
 
@@ -38,6 +44,11 @@ fn share_formula_from_json(json : Json) -> Formula? {
     [Number(tag, ..), left, right] if tag == 2.0 =>
       match (share_formula_from_json(left), share_formula_from_json(right)) {
         (Some(lhs), Some(rhs)) => Some(Implication(lhs, rhs))
+        _ => None
+      }
+    [Number(tag, ..), left, right] if tag == 3.0 =>
+      match (share_formula_from_json(left), share_formula_from_json(right)) {
+        (Some(lhs), Some(rhs)) => Some(Or(lhs, rhs))
         _ => None
       }
     _ => None

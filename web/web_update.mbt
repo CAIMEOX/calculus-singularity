@@ -456,7 +456,7 @@ fn app_update(
               dispatch,
               model,
               Error,
-              "Invalid formula. Use A -> B, A & B, !A.",
+              "Invalid formula. Use A -> B, A & B, A | B, !A.",
             )
         }
       EditorUndo => no_cmd(clear_notice(editor_undo(model)))

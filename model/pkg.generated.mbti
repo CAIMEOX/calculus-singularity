@@ -104,6 +104,7 @@ pub(all) enum Formula {
   Atom(String)
   Implication(Formula, Formula)
   And(Formula, Formula)
+  Or(Formula, Formula)
   Neg(Formula)
 } derive(Eq, ToJson, @json.FromJson)
 

@@ -143,6 +143,14 @@ pub fn compose_entities(
       Some(Term(right))
     (Term(Implication(source, middle)), Term(Implication(target, result))) if middle ==
       target => Some(Term(Implication(source, result)))
+    (Term(Or(Atom("?"), right)), Term(formula))
+    | (Term(formula), Term(Or(Atom("?"), right))) =>
+      Some(Term(Or(formula, right)))
+    (Term(Or(left, Atom("?"))), Term(formula))
+    | (Term(formula), Term(Or(left, Atom("?")))) =>
+      Some(Term(Or(left, formula)))
+    (Term(Implication(left_a, result_a)), Term(Implication(left_b, result_b))) if result_a ==
+      result_b => Some(Term(Implication(Or(left_a, left_b), result_a)))
     (Wall, _) | (_, Wall) => None
     (Term(Neg(Atom("?"))), Term(formula))
     | (Term(formula), Term(Neg(Atom("?")))) => Some(Term(Neg(formula)))

@@ -12,6 +12,8 @@ pub fn mount_app(String) -> Unit
 
 pub fn pick_text_file(loaded~ : (String) -> @cmd.Cmd, failed? : (String) -> @cmd.Cmd) -> @cmd.Cmd
 
+pub fn sync_dark_mode(Bool) -> @cmd.Cmd
+
 // Errors
 
 // Types and methods

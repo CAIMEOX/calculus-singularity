@@ -23,6 +23,7 @@ fn entity_symbol(kind : EntityKind) -> String {
     Term(Atom(name)) => name
     Term(Implication(_, _)) => "→"
     Term(And(_, _)) => "∧"
+    Term(Or(_, _)) => "∨"
     Term(Neg(_)) => "¬"
     Token(Pi1) => "π₁"
     Token(Pi2) => "π₂"
@@ -33,9 +34,10 @@ fn entity_symbol(kind : EntityKind) -> String {
 fn formula_precedence(formula : Formula) -> Int {
   match formula {
     Implication(_, _) => 10
-    And(_, _) => 20
-    Neg(_) => 30
-    _ => 40
+    Or(_, _) => 20
+    And(_, _) => 30
+    Neg(_) => 40
+    _ => 50
   }
 }
 
@@ -53,10 +55,16 @@ fn formula_text_prec(formula : Formula, outer_prec : Int) -> String {
   match formula {
     Atom(name) => name
     Neg(inner) =>
-      maybe_wrap("¬\{formula_text_prec(inner, 31)}", formula, outer_prec)
+      maybe_wrap("¬\{formula_text_prec(inner, 41)}", formula, outer_prec)
+    Or(left, right) =>
+      maybe_wrap(
+        "\{formula_text_prec(left, 21)} ∨ \{formula_text_prec(right, 21)}",
+        formula,
+        outer_prec,
+      )
     And(left, right) =>
       maybe_wrap(
-        "\{formula_text_prec(left, 21)} ∧ \{formula_text_prec(right, 21)}",
+        "\{formula_text_prec(left, 31)} ∧ \{formula_text_prec(right, 31)}",
         formula,
         outer_prec,
       )
@@ -91,6 +99,7 @@ fn entity_symbol_class(kind : EntityKind) -> String {
     Term(Atom(_)) => "board-kind-symbol--atom"
     Term(Implication(_, _)) => "board-kind-symbol--implication"
     Term(And(_, _)) => "board-kind-symbol--and"
+    Term(Or(_, _)) => "board-kind-symbol--or"
     Term(Neg(_)) => "board-kind-symbol--neg"
     Token(Pi1) => "board-kind-symbol--pi1"
     Token(Pi2) => "board-kind-symbol--pi2"
@@ -105,6 +114,7 @@ fn entity_pill_class(kind : EntityKind) -> String {
     Term(Atom(_)) => "logic-kind-pill--atom"
     Term(Implication(_, _)) => "logic-kind-pill--implication"
     Term(And(_, _)) => "logic-kind-pill--and"
+    Term(Or(_, _)) => "logic-kind-pill--or"
     Term(Neg(_)) => "logic-kind-pill--neg"
     Token(Pi1) => "logic-kind-pill--pi1"
     Token(Pi2) => "logic-kind-pill--pi2"
@@ -118,6 +128,7 @@ fn crate_class(kind : EntityKind, hovered : Bool) -> String {
     Term(Atom(_)) => "board-crate--atom"
     Term(Implication(_, _)) => "board-crate--implication"
     Term(And(_, _)) => "board-crate--and"
+    Term(Or(_, _)) => "board-crate--or"
     Term(Neg(_)) => "board-crate--neg"
     Token(Pi1) => "board-crate--pi1"
     Token(Pi2) => "board-crate--pi2"
@@ -246,25 +257,25 @@ fn wall_class(
     ""
   }
   let join_right = if has_wall_at(
-    width,
-    height,
-    boxes,
-    lookup,
-    pos.x + 1,
-    pos.y,
-  ) {
+      width,
+      height,
+      boxes,
+      lookup,
+      pos.x + 1,
+      pos.y,
+    ) {
     " board-wall--join-right"
   } else {
     ""
   }
   let join_bottom = if has_wall_at(
-    width,
-    height,
-    boxes,
-    lookup,
-    pos.x,
-    pos.y + 1,
-  ) {
+      width,
+      height,
+      boxes,
+      lookup,
+      pos.x,
+      pos.y + 1,
+    ) {
     " board-wall--join-bottom"
   } else {
     ""
@@ -460,7 +471,9 @@ fn board_grid_view(
           }
         None => ()
       }
-      cells.push(@html.div(class=board_cell_class(target, is_wall), cell_children))
+      cells.push(
+        @html.div(class=board_cell_class(target, is_wall), cell_children),
+      )
     }
   }
   let (shell_class, shell_style) = match fit {
@@ -609,6 +622,7 @@ fn editor_builder_symbol(
     Pi1Builder => "π₁"
     Pi2Builder => "π₂"
     AndBuilder => "∧"
+    OrBuilder => "∨"
     ImplBuilder => "→"
     NegBuilder => "¬"
   }
@@ -621,6 +635,7 @@ fn editor_builder_name(builder : EditorBuilder) -> String {
     Pi1Builder => "π₁"
     Pi2Builder => "π₂"
     AndBuilder => "And"
+    OrBuilder => "Or"
     ImplBuilder => "Implication"
     NegBuilder => "Negation"
   }
@@ -633,6 +648,7 @@ fn editor_builder_value(builder : EditorBuilder) -> String {
     Pi1Builder => "pi1"
     Pi2Builder => "pi2"
     AndBuilder => "and"
+    OrBuilder => "or"
     ImplBuilder => "impl"
     NegBuilder => "neg"
   }
@@ -808,11 +824,12 @@ fn editor_sidebar(
           editor_builder_name(editor.builder),
         ),
       ]),
-      @html.div(class="mt-3 grid grid-cols-3 gap-2", [
+      @html.div(class="mt-3 grid grid-cols-4 gap-2", [
         editor_builder_button(dispatch, editor, AtomBuilder),
         editor_builder_button(dispatch, editor, Pi1Builder),
         editor_builder_button(dispatch, editor, Pi2Builder),
         editor_builder_button(dispatch, editor, AndBuilder),
+        editor_builder_button(dispatch, editor, OrBuilder),
         editor_builder_button(dispatch, editor, ImplBuilder),
         editor_builder_button(dispatch, editor, NegBuilder),
       ]),
@@ -849,7 +866,7 @@ fn editor_sidebar(
             None =>
               @html.p(
                 class="text-xs text-stone-500 dark:text-stone-400",
-                "Syntax: A -> B, A & B, !A",
+                "Syntax: A -> B, A & B, A | B, !A",
               )
           },
         ])
@@ -1042,7 +1059,15 @@ fn help_overlay(
               ),
               @html.p(
                 class="font-medium",
-                "5. Place the required formula onto each highlighted target to clear the level.",
+                "5. A can fill ? ∨ B to make A ∨ B, and B can fill A ∨ ? to make A ∨ B.",
+              ),
+              @html.p(
+                class="font-medium",
+                "6. If A -> Q and B -> Q meet, they combine into (A ∨ B) -> Q.",
+              ),
+              @html.p(
+                class="font-medium",
+                "7. Place the required formula onto each highlighted target to clear the level.",
               ),
             ],
           ),

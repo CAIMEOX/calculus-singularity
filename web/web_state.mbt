@@ -68,6 +68,7 @@ priv enum EditorBuilder {
   Pi1Builder
   Pi2Builder
   AndBuilder
+  OrBuilder
   ImplBuilder
   NegBuilder
 } derive(Eq)
@@ -812,7 +813,7 @@ fn current_or_editor_level(model : AppModel) -> Level {
 ///|
 fn builder_supports_formula_input(builder : EditorBuilder) -> Bool {
   match builder {
-    AndBuilder | ImplBuilder | NegBuilder => true
+    AndBuilder | OrBuilder | ImplBuilder | NegBuilder => true
     _ => false
   }
 }
@@ -820,6 +821,7 @@ fn builder_supports_formula_input(builder : EditorBuilder) -> Bool {
 ///|
 fn default_formula_text(builder : EditorBuilder) -> String {
   match builder {
+    OrBuilder => "A | B"
     ImplBuilder => "A -> B"
     NegBuilder => "!A"
     _ => "A & B"
@@ -925,11 +927,41 @@ fn parse_formula_and(chars : Array[Char], start : Int) -> (Formula?, Int) {
 }
 
 ///|
+fn parse_formula_or_tail(
+  chars : Array[Char],
+  left : Formula,
+  next : Int,
+  start : Int,
+) -> (Formula?, Int) {
+  let operator_index = skip_formula_spaces(chars, next)
+  if operator_index < chars.length() &&
+    (chars[operator_index] == '|' || chars[operator_index] == '∨') {
+    let (right, right_next) = parse_formula_and(chars, operator_index + 1)
+    match right {
+      Some(formula) =>
+        parse_formula_or_tail(chars, Or(left, formula), right_next, start)
+      None => (None, start)
+    }
+  } else {
+    (Some(left), next)
+  }
+}
+
+///|
+fn parse_formula_or(chars : Array[Char], start : Int) -> (Formula?, Int) {
+  let (initial, next) = parse_formula_and(chars, start)
+  match initial {
+    Some(left) => parse_formula_or_tail(chars, left, next, start)
+    None => (None, start)
+  }
+}
+
+///|
 fn parse_formula_implication(
   chars : Array[Char],
   start : Int,
 ) -> (Formula?, Int) {
-  let (left, next) = parse_formula_and(chars, start)
+  let (left, next) = parse_formula_or(chars, start)
   guard left is Some(left_formula) else { return (None, start) }
   let operator_index = skip_formula_spaces(chars, next)
   if operator_index + 1 < chars.length() &&
@@ -993,6 +1025,7 @@ fn editor_builder_from_value(value : String) -> EditorBuilder {
     "pi1" => Pi1Builder
     "pi2" => Pi2Builder
     "and" => AndBuilder
+    "or" => OrBuilder
     "impl" => ImplBuilder
     "neg" => NegBuilder
     _ => AtomBuilder
@@ -1003,7 +1036,7 @@ fn editor_builder_from_value(value : String) -> EditorBuilder {
 fn editor_formula_error(editor : EditorModel) -> String? {
   if builder_supports_formula_input(editor.builder) &&
     parse_formula_text(editor.formulaText) is None {
-    Some("Use A -> B, A & B, !A")
+    Some("Use A -> B, A & B, A | B, !A")
   } else {
     None
   }

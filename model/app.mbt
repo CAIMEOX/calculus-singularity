@@ -108,6 +108,11 @@ fn conj(left : Formula, right : Formula) -> Formula {
 }
 
 ///|
+fn disj(left : Formula, right : Formula) -> Formula {
+  Or(left, right)
+}
+
+///|
 fn neg(inner : Formula) -> Formula {
   Neg(inner)
 }
@@ -571,6 +576,49 @@ fn level_how_did_we_get_here() -> Level {
 }
 
 ///|
+fn level_introduction_or() -> Level {
+  let a = atom("A")
+  let b = atom("B")
+  let q = atom("Q")
+  {
+    id: 14,
+    name: "Introduction Or",
+    description: "Build A ∨ B, then combine two branches into one proof.",
+    width: 7,
+    height: 5,
+    playerStart: pos(1, 2),
+    boxes: [
+      wall_box("box_0_0", 0, 0),
+      wall_box("box_1_0", 1, 0),
+      wall_box("box_2_0", 2, 0),
+      wall_box("box_3_0", 3, 0),
+      wall_box("box_4_0", 4, 0),
+      wall_box("box_5_0", 5, 0),
+      wall_box("box_6_0", 6, 0),
+      wall_box("box_0_1", 0, 1),
+      wall_box("box_6_1", 6, 1),
+      wall_box("box_0_2", 0, 2),
+      wall_box("box_5_2", 5, 2),
+      wall_box("box_6_2", 6, 2),
+      wall_box("box_0_3", 0, 3),
+      wall_box("box_6_3", 6, 3),
+      wall_box("box_0_4", 0, 4),
+      wall_box("box_1_4", 1, 4),
+      wall_box("box_2_4", 2, 4),
+      wall_box("box_3_4", 3, 4),
+      wall_box("box_4_4", 4, 4),
+      wall_box("box_5_4", 5, 4),
+      wall_box("box_6_4", 6, 4),
+      term_box("box_or_schema", disj(atom("?"), b), 4, 1),
+      term_box("box_atom_a", a, 5, 1),
+      term_box("box_imp_aq", imp(a, q), 3, 2),
+      term_box("box_imp_bq", imp(b, q), 4, 2),
+    ],
+    targets: [goal("target_5_1", q, 5, 1)],
+  }
+}
+
+///|
 let levels : Array[Level] = [
   level_axiom(),
   level_introduction_and(),
@@ -585,6 +633,7 @@ let levels : Array[Level] = [
   level_multi_goals(),
   level_heart(),
   level_how_did_we_get_here(),
+  level_introduction_or(),
 ]
 
 ///|

@@ -3,6 +3,7 @@ pub(all) enum Formula {
   Atom(String)
   Implication(Formula, Formula)
   And(Formula, Formula)
+  Or(Formula, Formula)
   Neg(Formula)
 } derive(Eq, ToJson, @json.FromJson)
 
@@ -38,6 +39,7 @@ impl Show for Formula with to_string(self) {
     Atom(name) => name
     Implication(left, right) => "(\{left} -> \{right})"
     And(left, right) => "(\{left} & \{right})"
+    Or(left, right) => "(\{left} | \{right})"
     Neg(inner) => "~\{inner}"
   }
 }
