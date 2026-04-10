@@ -690,15 +690,63 @@ fn level_spacebox_sandbox() -> Level {
         ],
       },
       {
-        width: 4,
-        height: 4,
-        openings: { top: None, right: None, bottom: Some(1), left: Some(1) },
+        width: 5,
+        height: 5,
+        openings: { top: None, right: None, bottom: Some(2), left: Some(2) },
         boxes: [
-          wall_box("inner_wall", 3, 0),
+          wall_box("inner_wall", 4, 0),
           term_box("inner_a", atom("A"), 1, 1),
-          token_box("inner_pi1", Pi1, 2, 2),
+          token_box("inner_pi1", Pi1, 3, 3),
         ],
         targets: [],
+      },
+    ],
+  )
+}
+
+///|
+fn level_nested_space_stack() -> Level {
+  make_space_level(
+    16,
+    "Nested Stack",
+    "Four nested space boxes for recursive thumbnail testing.",
+    0,
+    { space: 0, pos: pos(1, 1) },
+    [
+      {
+        width: 6,
+        height: 3,
+        openings: { top: None, right: None, bottom: None, left: None },
+        boxes: [space_box("space_1_box", 1, 5, 1), term_box("root_r", atom("R"), 2, 0)],
+        targets: [],
+      },
+      {
+        width: 5,
+        height: 5,
+        openings: { top: None, right: None, bottom: None, left: Some(2) },
+        boxes: [space_box("space_2_box", 2, 4, 2), term_box("inner_a", atom("A"), 2, 1)],
+        targets: [],
+      },
+      {
+        width: 5,
+        height: 5,
+        openings: { top: None, right: None, bottom: None, left: Some(2) },
+        boxes: [space_box("space_3_box", 3, 4, 2), token_box("inner_pi1", Pi1, 2, 1)],
+        targets: [],
+      },
+      {
+        width: 5,
+        height: 5,
+        openings: { top: None, right: None, bottom: None, left: Some(2) },
+        boxes: [space_box("space_4_box", 4, 4, 2), token_box("inner_pi2", Pi2, 2, 3)],
+        targets: [],
+      },
+      {
+        width: 5,
+        height: 5,
+        openings: { top: None, right: None, bottom: None, left: Some(2) },
+        boxes: [term_box("deep_q", atom("Q"), 2, 2)],
+        targets: [goal("deep_goal", atom("Q"), 4, 2)],
       },
     ],
   )
@@ -721,6 +769,7 @@ let levels : Array[Level] = [
   level_how_did_we_get_here(),
   level_introduction_or(),
   level_spacebox_sandbox(),
+  level_nested_space_stack(),
 ]
 
 ///|

@@ -52,6 +52,76 @@ fn model_space_thumbnail(game : GameModel, space_id : Int) -> SpaceThumbnail? {
 }
 
 ///|
+fn level_space_thumbnail_view(
+  level : Level,
+  space_id : Int,
+  depth : Int,
+) -> @html.Html? {
+  match level_space_thumbnail(level, space_id) {
+    Some(thumbnail) => {
+      let nested_views : Map[Int, @html.Html] = {}
+      if depth > 0 {
+        for box in thumbnail.boxes {
+          match box.kind {
+            SpaceBox(child_space) if child_space != space_id =>
+              if nested_views.get(child_space) is None {
+                match level_space_thumbnail_view(level, child_space, depth - 1) {
+                  Some(view) => nested_views[child_space] = view
+                  None => ()
+                }
+              }
+            _ => ()
+          }
+        }
+      }
+      Some(
+        render_space_thumbnail(
+          space_id,
+          thumbnail,
+          nested_views~,
+        ),
+      )
+    }
+    None => None
+  }
+}
+
+///|
+fn model_space_thumbnail_view(
+  game : GameModel,
+  space_id : Int,
+  depth : Int,
+) -> @html.Html? {
+  match model_space_thumbnail(game, space_id) {
+    Some(thumbnail) => {
+      let nested_views : Map[Int, @html.Html] = {}
+      if depth > 0 {
+        for box in thumbnail.boxes {
+          match box.kind {
+            SpaceBox(child_space) if child_space != space_id =>
+              if nested_views.get(child_space) is None {
+                match model_space_thumbnail_view(game, child_space, depth - 1) {
+                  Some(view) => nested_views[child_space] = view
+                  None => ()
+                }
+              }
+            _ => ()
+          }
+        }
+      }
+      Some(
+        render_space_thumbnail(
+          space_id,
+          thumbnail,
+          nested_views~,
+        ),
+      )
+    }
+    None => None
+  }
+}
+
+///|
 fn entity_badge(kind : EntityKind, compact? : Bool = false) -> @html.Html {
   if compact {
     @html.span(class=entity_symbol_class(kind), entity_symbol(kind))
@@ -196,8 +266,11 @@ fn space_thumb_cell_class(
   }
 }
 
-///|
-fn space_thumbnail_view(index : Int, thumbnail : SpaceThumbnail) -> @html.Html {
+fn render_space_thumbnail(
+  index : Int,
+  thumbnail : SpaceThumbnail,
+  nested_views? : Map[Int, @html.Html] = {},
+) -> @html.Html {
   let lookup = build_board_lookup(
     thumbnail.width,
     thumbnail.height,
@@ -227,6 +300,16 @@ fn space_thumbnail_view(index : Int, thumbnail : SpaceThumbnail) -> @html.Html {
         Some(b) =>
           match b.kind {
             Wall => ()
+            SpaceBox(child_space) =>
+              match nested_views.get(child_space) {
+                Some(view) => cell_children.push(view)
+                None =>
+                  cell_children.push(
+                    @html.div(class=space_thumb_piece_class(b.kind), [
+                      @html.span(class="space-thumb-symbol", entity_symbol(b.kind)),
+                    ]),
+                  )
+              }
             kind =>
               cell_children.push(
                 @html.div(class=space_thumb_piece_class(kind), [
@@ -267,11 +350,10 @@ fn space_thumbnail_view(index : Int, thumbnail : SpaceThumbnail) -> @html.Html {
 ///|
 fn compact_entity_view(
   kind : EntityKind,
-  thumbnail? : SpaceThumbnail? = None,
+  thumbnail? : @html.Html? = None,
 ) -> @html.Html {
   match (kind, thumbnail) {
-    (SpaceBox(index), Some(space_thumb)) =>
-      space_thumbnail_view(index, space_thumb)
+    (SpaceBox(_), Some(space_thumb)) => space_thumb
     _ => entity_badge(kind, compact=true)
   }
 }
@@ -493,7 +575,7 @@ fn board_ghost_slot_style(ghost : BoardRenderGhost) -> Array[String] {
 fn board_entity_view(
   piece : BoardRenderPiece,
   dispatch : @rabbita.Dispatch[AppMsg],
-  thumbnail? : SpaceThumbnail? = None,
+  thumbnail? : @html.Html? = None,
 ) -> @html.Html {
   let translate_style = [board_entity_translate(piece)]
   let scale_style = [board_entity_scale(piece)]
@@ -568,7 +650,7 @@ fn board_entity_layer(
   let pieces : Map[String, @html.Html] = {}
   for piece in board_render_pieces(game, hovered_box_id, motion, show_player~) {
     let thumbnail = match piece.kind {
-      Some(SpaceBox(index)) => model_space_thumbnail(game, index)
+      Some(SpaceBox(index)) => model_space_thumbnail_view(game, index, 1)
       _ => None
     }
     pieces[piece.id] = board_entity_view(piece, dispatch, thumbnail~)
@@ -935,7 +1017,7 @@ fn editor_grid_view(
             )
           } else {
             let thumbnail = match b.kind {
-              SpaceBox(index) => level_space_thumbnail(editor.level, index)
+              SpaceBox(index) => level_space_thumbnail_view(editor.level, index, 1)
               _ => None
             }
             cell_children.push(
