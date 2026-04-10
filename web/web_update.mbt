@@ -1,23 +1,53 @@
 ///|
+const KEYDOWN_DEDUP_MS = 48
+
+///|
+fn stamp_keydown(
+  model : AppModel,
+  keyboard : @common.Keyboard,
+  now : Int,
+) -> AppModel {
+  { ..model, lastHandledKey: Some(keyboard.key()), lastHandledKeyAt: now }
+}
+
+///|
+fn is_duplicate_keydown(
+  model : AppModel,
+  keyboard : @common.Keyboard,
+  now : Int,
+) -> Bool {
+  guard !keyboard.repeat() else { return true }
+  match model.lastHandledKey {
+    Some(key) =>
+      key == keyboard.key() &&
+      now - model.lastHandledKeyAt >= 0 &&
+      now - model.lastHandledKeyAt < KEYDOWN_DEDUP_MS
+    None => false
+  }
+}
+
+///|
 fn handle_play_keydown(
   model : AppModel,
   keyboard : @common.Keyboard,
 ) -> AppModel {
-  if keyboard.repeat() {
+  let now = now_millis()
+  if is_duplicate_keydown(model, keyboard, now) {
     model
   } else if model.showLevelComplete {
     if keyboard.key() == "Escape" {
-      { ..model, showLevelComplete: false }
+      { ..stamp_keydown(model, keyboard, now), showLevelComplete: false }
     } else {
-      model
+      stamp_keydown(model, keyboard, now)
     }
   } else if model.showHelp {
     if keyboard.key() == "Escape" {
-      { ..model, showHelp: false }
+      { ..stamp_keydown(model, keyboard, now), showHelp: false }
     } else {
-      model
+      stamp_keydown(model, keyboard, now)
     }
   } else {
+    let model = stamp_keydown(model, keyboard, now)
     let action = key_control_action(
       keyboard.key(),
       keyboard.ctrl_key(),
@@ -168,6 +198,7 @@ fn finalize_update(
 ) -> (@rabbita.Cmd, AppModel) {
   let (cmd, next) = result
   let next = sync_board_motion(prev, next)
+  let next = sync_space_transition(prev, next)
   let completed_now = prev.viewMode == Play &&
     next.viewMode == Play &&
     !model_is_solved(prev.gameModel) &&
@@ -377,7 +408,8 @@ fn app_update(
           no_cmd({ ..model, isPlaying: true })
         }
       ReplayTick => no_cmd(replay_tick(model))
-      AnimationFrame(timestamp) => no_cmd(step_board_motion(model, timestamp))
+      AnimationFrame(timestamp) =>
+        no_cmd(step_play_animations(model, timestamp))
       RestoreHistory =>
         match model.historyIndex {
           Some(index) =>
@@ -392,22 +424,68 @@ fn app_update(
         no_cmd(apply_editor_change(model, level => { ..level, name, }))
       EditorSetDescription(description) =>
         no_cmd(apply_editor_change(model, level => { ..level, description, }))
+      EditorSelectSpace(space_id) =>
+        no_cmd(
+          clear_notice({
+            ..model,
+            editor: { ..model.editor, activeSpace: space_id },
+          }),
+        )
+      EditorAddSpace => {
+        let prev = model.editor.level
+        let next = Level::add_space(prev)
+        no_cmd({
+          ..model,
+          notice: None,
+          shareCode: None,
+          editor: {
+            ..model.editor,
+            level: next,
+            activeSpace: Level::space_count(next) - 1,
+            history: @list.cons(prev, model.editor.history),
+          },
+        })
+      }
+      EditorSetOpening(side, value) =>
+        no_cmd(
+          apply_editor_change(model, level => {
+            Level::set_space_opening(
+              level,
+              editor_space_id(model.editor),
+              side,
+              parse_opening_text(value),
+            )
+          }),
+        )
       EditorResize(dim, value) =>
         no_cmd(
           apply_editor_change(model, level => {
-            let fallback = dim.run(level.width, level.height)
-            Level::resize_level(level, dim, parse_int_or(value, fallback))
+            let space = editor_space(model.editor)
+            let fallback = dim.run(space.width, space.height)
+            Level::resize_space(
+              level,
+              editor_space_id(model.editor),
+              dim,
+              parse_int_or(value, fallback),
+            )
           }),
         )
       EditorInsert(dim, offset) =>
         no_cmd(
           apply_editor_change(model, level => {
-            Level::insert_grid(level, dim, offset)
+            Level::insert_space_grid(
+              level,
+              editor_space_id(model.editor),
+              dim,
+              offset,
+            )
           }),
         )
       EditorDelete(dim) =>
         no_cmd(
-          apply_editor_change(model, level => Level::delete_grid(level, dim)),
+          apply_editor_change(model, level => {
+            Level::delete_space_grid(level, editor_space_id(model.editor), dim)
+          }),
         )
       EditorSetTool(tool) =>
         no_cmd(clear_notice({ ..model, editor: { ..model.editor, tool, } }))
@@ -455,7 +533,13 @@ fn app_update(
           Some(kind) =>
             no_cmd(
               apply_editor_change(model, level => {
-                Level::update_cell(level, pos, model.editor.tool, kind)
+                Level::update_space_cell(
+                  level,
+                  editor_space_id(model.editor),
+                  pos,
+                  model.editor.tool,
+                  kind,
+                )
               }),
             )
           None =>
@@ -559,7 +643,7 @@ fn app_subscriptions(
   if model.isPlaying {
     subs.push(@sub.every(300, dispatch(ReplayTick)))
   }
-  if model.boardMotion is Some(_) {
+  if model.boardMotion is Some(_) || model.spaceTransition is Some(_) {
     subs.push(
       @sub.on_animation_frame(
         dispatch.map(timestamp => AnimationFrame(timestamp)),

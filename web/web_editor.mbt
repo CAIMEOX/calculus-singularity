@@ -70,21 +70,111 @@ fn editor_meta_panel(
 }
 
 ///|
+fn editor_space_button(
+  dispatch : @rabbita.Dispatch[AppMsg],
+  index : Int,
+  current : Int,
+  player_space : Int,
+) -> @html.Html {
+  let class_name = if index == current {
+    "flex items-center justify-between gap-2 border border-stone-900 bg-stone-900 px-3 py-2 text-sm font-semibold text-white dark:border-stone-100 dark:bg-stone-100 dark:text-stone-900"
+  } else {
+    "flex items-center justify-between gap-2 border border-stone-300/70 bg-white/70 px-3 py-2 text-sm font-semibold text-stone-700 dark:border-stone-700 dark:bg-stone-900/50 dark:text-stone-200"
+  }
+  @html.button(class=class_name, on_click=dispatch(EditorSelectSpace(index)), [
+    @html.span("Space \{index}"),
+    if index == 0 {
+      @html.span(
+        class="text-[10px] uppercase tracking-[0.18em] opacity-70",
+        "Root",
+      )
+    } else if player_space == index {
+      @html.span(
+        class="text-[10px] uppercase tracking-[0.18em] opacity-70",
+        "λ",
+      )
+    } else {
+      @html.nothing
+    },
+  ])
+}
+
+///|
+fn editor_spaces_panel(
+  dispatch : @rabbita.Dispatch[AppMsg],
+  model : AppModel,
+) -> @html.Html {
+  let current = editor_space_id(model.editor)
+  let player_space = model.editor.level.playerStartLoc.space
+  let buttons : Array[@html.Html] = []
+  for index in 0..<Level::space_count(model.editor.level) {
+    buttons.push(editor_space_button(dispatch, index, current, player_space))
+  }
+  @html.section(class="game-sidebar-card p-3", [
+    @html.div(class="mb-3 flex items-center justify-between gap-3", [
+      @html.p(
+        class="hud-label text-[11px] uppercase tracking-[0.2em] text-stone-500",
+        "Spaces",
+      ),
+      @html.button(
+        class="border border-stone-300/70 bg-white/70 px-2 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-stone-700 dark:border-stone-700 dark:bg-stone-900/50 dark:text-stone-200",
+        on_click=dispatch(EditorAddSpace),
+        "+",
+      ),
+    ]),
+    @html.div(class="space-y-2", buttons),
+  ])
+}
+
+///|
+fn opening_text(value : Int?) -> String {
+  match value {
+    Some(index) => "\{index}"
+    None => ""
+  }
+}
+
+///|
+fn opening_input(
+  dispatch : @rabbita.Dispatch[AppMsg],
+  side : SpaceSide,
+  label : String,
+  value : Int?,
+) -> @html.Html {
+  editor_meta_field(
+    label,
+    @html.input(
+      class="w-full border border-stone-300/70 bg-white/70 px-3 py-2 text-center text-sm font-medium text-stone-900 outline-none transition focus:border-stone-900 dark:border-stone-700 dark:bg-stone-900/60 dark:text-stone-100 dark:focus:border-stone-100",
+      value=opening_text(value),
+      placeholder="closed",
+      on_change=dispatch.map(text => EditorSetOpening(side, text)),
+      empty_children,
+    ),
+  )
+}
+
+///|
 fn editor_board_panel(
   dispatch : @rabbita.Dispatch[AppMsg],
   model : AppModel,
 ) -> @html.Html {
   let level = model.editor.level
-  let player = level.playerStart
+  let space_id = editor_space_id(model.editor)
+  let space = editor_space(model.editor)
+  let player = level.playerStartLoc
   @html.section(class="game-sidebar-card p-3", [
     @html.div(class="mb-3 flex items-center justify-between gap-3", [
       @html.p(
         class="hud-label text-[11px] uppercase tracking-[0.2em] text-stone-500",
-        "Board",
+        "Space",
       ),
       @html.p(
         class="hud-value text-xs text-stone-500 dark:text-stone-400",
-        "λ (\{player.x}, \{player.y})",
+        if player.space == space_id {
+          "λ (\{player.pos.x}, \{player.pos.y})"
+        } else {
+          "Space \{space_id}"
+        },
       ),
     ]),
     @html.div(class="grid grid-cols-2 gap-3", [
@@ -92,7 +182,7 @@ fn editor_board_panel(
         "Width",
         @html.input(
           class="w-full border border-stone-300/70 bg-white/70 px-3 py-2 text-center text-sm font-medium text-stone-900 outline-none transition focus:border-stone-900 dark:border-stone-700 dark:bg-stone-900/60 dark:text-stone-100 dark:focus:border-stone-100",
-          value="\{level.width}",
+          value="\{space.width}",
           on_change=dispatch.map(value => EditorResize(X, value)),
           empty_children,
         ),
@@ -101,11 +191,17 @@ fn editor_board_panel(
         "Height",
         @html.input(
           class="w-full border border-stone-300/70 bg-white/70 px-3 py-2 text-center text-sm font-medium text-stone-900 outline-none transition focus:border-stone-900 dark:border-stone-700 dark:bg-stone-900/60 dark:text-stone-100 dark:focus:border-stone-100",
-          value="\{level.height}",
+          value="\{space.height}",
           on_change=dispatch.map(value => EditorResize(Y, value)),
           empty_children,
         ),
       ),
+    ]),
+    @html.div(class="mt-3 grid grid-cols-2 gap-3", [
+      opening_input(dispatch, TopSide, "Top x", space.openings.top),
+      opening_input(dispatch, RightSide, "Right y", space.openings.right),
+      opening_input(dispatch, BottomSide, "Bottom x", space.openings.bottom),
+      opening_input(dispatch, LeftSide, "Left y", space.openings.left),
     ]),
     @html.div(class="mt-3 grid grid-cols-3 gap-2", [
       editor_grid_button(dispatch, EditorInsert(Y, 0), "+R"),
@@ -210,6 +306,7 @@ fn edit_view(
               @html.div(class="flex h-full min-h-0 flex-col gap-4", [
                 @html.div(class="min-h-0 flex-1 overflow-auto pr-1", [
                   @html.div(class="space-y-4", [
+                    editor_spaces_panel(dispatch, model),
                     editor_sidebar(model, dispatch),
                     editor_meta_panel(dispatch, model),
                     editor_board_panel(dispatch, model),

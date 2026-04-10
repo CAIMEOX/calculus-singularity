@@ -17,6 +17,15 @@ fn snapshot_targets(snapshot : Snapshot) -> Array[Target] {
 }
 
 ///|
+fn space_snapshot_targets(space : SpaceSnapshot) -> Array[Target] {
+  let targets = []
+  for i in 0..<space.targets.length() {
+    targets.push(space.targets[i])
+  }
+  targets
+}
+
+///|
 pub fn model_level_id(model : GameModel) -> Int {
   model.snapshot.levelId
 }
@@ -37,6 +46,84 @@ pub fn model_player(model : GameModel) -> Position {
 }
 
 ///|
+pub fn model_player_space(model : GameModel) -> Int {
+  model.snapshot.playerLoc.space
+}
+
+///|
+pub fn model_space(model : GameModel, space_id : Int) -> Space? {
+  if space_id >= 0 && space_id < model.snapshot.spaces.length() {
+    let space = model.snapshot.spaces[space_id]
+    Some({
+      width: space.width,
+      height: space.height,
+      openings: space.openings,
+      boxes: space.boxes.copy(),
+      targets: space_snapshot_targets(space),
+    })
+  } else {
+    None
+  }
+}
+
+///|
+pub fn model_space_player(model : GameModel, space_id : Int) -> Position? {
+  if model.snapshot.playerLoc.space == space_id {
+    Some(model.snapshot.playerLoc.pos)
+  } else {
+    None
+  }
+}
+
+///|
+pub fn model_parent_space(model : GameModel, child_space : Int) -> Int? {
+  for parent_space in 0..<model.snapshot.spaces.length() {
+    for box in model.snapshot.spaces[parent_space].boxes {
+      match box.kind {
+        SpaceBox(index) if index == child_space => return Some(parent_space)
+        _ => ()
+      }
+    }
+  }
+  None
+}
+
+///|
+pub fn model_space_view(model : GameModel, space_id : Int) -> GameModel? {
+  if space_id >= 0 && space_id < model.snapshot.spaces.length() {
+    let space = model.snapshot.spaces[space_id]
+    Some({
+      ..model,
+      snapshot: {
+        ..model.snapshot,
+        width: space.width,
+        height: space.height,
+        player: match model_space_player(model, space_id) {
+          Some(pos) => pos
+          None => { x: 0, y: 0 }
+        },
+        boxes: space.boxes,
+        targets: space.targets,
+      },
+    })
+  } else {
+    None
+  }
+}
+
+///|
+pub fn model_box_space(model : GameModel, box_id : String) -> Int? {
+  for space_id in 0..<model.snapshot.spaces.length() {
+    for box in model.snapshot.spaces[space_id].boxes {
+      if box.id == box_id {
+        return Some(space_id)
+      }
+    }
+  }
+  None
+}
+
+///|
 pub fn model_move_count(model : GameModel) -> Int {
   model.snapshot.moveCount
 }
@@ -54,6 +141,25 @@ pub fn model_boxes(model : GameModel) -> Array[Box] {
 ///|
 pub fn model_targets(model : GameModel) -> Array[Target] {
   snapshot_targets(model.snapshot)
+}
+
+///|
+pub fn model_to_level(model : GameModel, template : Level) -> Level {
+  let spaces : Array[Space] = model.snapshot.spaces.map(space => {
+    width: space.width,
+    height: space.height,
+    openings: space.openings,
+    boxes: space.boxes.copy(),
+    targets: space_snapshot_targets(space),
+  })
+  make_space_level(
+    template.id,
+    template.name,
+    template.description,
+    template.rootSpace,
+    model.snapshot.playerLoc,
+    spaces,
+  )
 }
 
 ///|

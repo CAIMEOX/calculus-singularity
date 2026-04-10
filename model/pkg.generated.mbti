@@ -52,9 +52,21 @@ pub fn model_level_id(GameModel) -> Int
 
 pub fn model_move_count(GameModel) -> Int
 
+pub fn model_parent_space(GameModel, Int) -> Int?
+
 pub fn model_player(GameModel) -> Position
 
+pub fn model_player_space(GameModel) -> Int
+
+pub fn model_space(GameModel, Int) -> Space?
+
+pub fn model_space_player(GameModel, Int) -> Position?
+
+pub fn model_space_view(GameModel, Int) -> GameModel?
+
 pub fn model_targets(GameModel) -> Array[Target]
+
+pub fn model_to_level(GameModel, Level) -> Level
 
 pub fn model_width(GameModel) -> Int
 
@@ -137,11 +149,18 @@ pub(all) struct Level {
   targets : Array[Target]
   spaces : Array[Space]
 } derive(Eq, ToJson, @json.FromJson)
+pub fn Level::add_space(Self) -> Self
 pub fn Level::delete_grid(Self, Dim) -> Self
+pub fn Level::delete_space_grid(Self, Int, Dim) -> Self
 pub fn Level::insert_grid(Self, Dim, Int) -> Self
+pub fn Level::insert_space_grid(Self, Int, Dim, Int) -> Self
 pub fn Level::new_level() -> Self
 pub fn Level::resize_level(Self, Dim, Int) -> Self
+pub fn Level::resize_space(Self, Int, Dim, Int) -> Self
+pub fn Level::set_space_opening(Self, Int, SpaceSide, Int?) -> Self
+pub fn Level::space_count(Self) -> Int
 pub fn Level::update_cell(Self, Position, Tool, EntityKind) -> Self
+pub fn Level::update_space_cell(Self, Int, Position, Tool, EntityKind) -> Self
 
 pub(all) struct LocatedPosition {
   space : Int
@@ -174,6 +193,13 @@ pub(all) struct SpaceOpenings {
   right : Int?
   bottom : Int?
   left : Int?
+} derive(Eq, ToJson, @json.FromJson)
+
+pub(all) enum SpaceSide {
+  TopSide
+  RightSide
+  BottomSide
+  LeftSide
 } derive(Eq, ToJson, @json.FromJson)
 
 type SpaceSnapshot derive(Eq)

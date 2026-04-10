@@ -7,6 +7,8 @@ using @model {
   type GameModel,
   type Level,
   type Position,
+  type Space,
+  type SpaceSide,
   type Target,
   type Tool,
   backup_height,
@@ -23,14 +25,20 @@ using @model {
   load_level,
   load_replay,
   load_shared_level,
-  make_single_space_level,
+  model_to_level,
   model_boxes,
+  model_box_space,
   model_height,
   model_input_history,
   model_is_solved,
   model_level_id,
   model_move_count,
+  model_parent_space,
   model_player,
+  model_player_space,
+  model_space,
+  model_space_view,
+  model_space_player,
   model_targets,
   model_width,
   reset_level,
@@ -79,6 +87,7 @@ priv enum EditorBuilder {
 priv struct EditorModel {
   level : Level
   history : @list.List[Level]
+  activeSpace : Int
   tool : Tool
   builder : EditorBuilder
   atomName : String
@@ -97,6 +106,7 @@ priv struct AppModel {
   customLevels : Array[Level]
   shareCode : String?
   boardMotion : BoardMotion?
+  spaceTransition : SpaceTransition?
   viewport : @common.Viewport
   hoveredBoxId : String?
   showBackups : Bool
@@ -108,6 +118,8 @@ priv struct AppModel {
   isPlaying : Bool
   nextNoticeId : Int
   notice : Notice?
+  lastHandledKey : String?
+  lastHandledKeyAt : Int
 }
 
 ///|
@@ -126,6 +138,8 @@ priv struct BoardFit {
 priv struct PlayLayout {
   mode : PlayLayoutMode
   boardFit : BoardFit
+  boardWidthBudget : Int
+  boardHeightBudget : Int
   hudWidth : Int
   compactHudHeight : Int
   replayHeight : Int
@@ -182,6 +196,9 @@ priv enum AppMsg {
   EditorInsert(Dim, Int)
   EditorDelete(Dim)
   EditorSetTool(Tool)
+  EditorSelectSpace(Int)
+  EditorAddSpace
+  EditorSetOpening(SpaceSide, String)
   EditorSetBuilder(String)
   EditorSetAtomName(String)
   EditorSetSpaceIndex(String)
@@ -205,6 +222,7 @@ fn initial_editor_model() -> EditorModel {
   {
     level: Level::new_level(),
     history: @list.empty(),
+    activeSpace: 0,
     tool: WallTool,
     builder: AtomBuilder,
     atomName: "A",
@@ -227,6 +245,7 @@ fn initial_app_model() -> AppModel {
     customLevels: load_saved_levels(),
     shareCode: None,
     boardMotion: None,
+    spaceTransition: None,
     viewport: initial_viewport(),
     hoveredBoxId: None,
     showBackups: false,
@@ -238,6 +257,8 @@ fn initial_app_model() -> AppModel {
     isPlaying: false,
     nextNoticeId: 0,
     notice: None,
+    lastHandledKey: None,
+    lastHandledKeyAt: 0,
   }
 }
 
@@ -377,6 +398,8 @@ fn derive_play_layout(model : AppModel, board : GameModel) -> PlayLayout {
       board_width_budget,
       board_height_budget,
     ),
+    boardWidthBudget: board_width_budget,
+    boardHeightBudget: board_height_budget,
     hudWidth: hud_width,
     compactHudHeight: compact_hud_height,
     replayHeight: replay_height,
@@ -400,8 +423,19 @@ fn derive_play_view(model : AppModel) -> PlayViewData {
 }
 
 ///|
+fn board_fit_for_layout(layout : PlayLayout, game : GameModel) -> BoardFit {
+  fit_board(
+    model_width(game),
+    model_height(game),
+    layout.boardWidthBudget,
+    layout.boardHeightBudget,
+  )
+}
+
+///|
 fn derive_editor_board_fit(model : AppModel) -> BoardFit {
   let viewport = model.viewport
+  let space = editor_space(model.editor)
   let is_wide = viewport.width >= 1280
   let chrome_x = if viewport.width >= 1024 {
     72
@@ -448,12 +482,7 @@ fn derive_editor_board_fit(model : AppModel) -> BoardFit {
     @cmp.maximum(viewport.height - vertical_reserved, 260),
     height_cap,
   )
-  fit_board(
-    model.editor.level.width,
-    model.editor.level.height,
-    board_width_budget,
-    board_height_budget,
-  )
+  fit_board(space.width, space.height, board_width_budget, board_height_budget)
 }
 
 ///|
@@ -816,6 +845,26 @@ fn current_or_editor_level(model : AppModel) -> Level {
 }
 
 ///|
+fn clamp_editor_space_index(level : Level, index : Int) -> Int {
+  let space_count = Level::space_count(level)
+  if space_count <= 0 {
+    0
+  } else {
+    @cmp.maximum(0, @cmp.minimum(space_count - 1, index))
+  }
+}
+
+///|
+fn editor_space_id(editor : EditorModel) -> Int {
+  clamp_editor_space_index(editor.level, editor.activeSpace)
+}
+
+///|
+fn editor_space(editor : EditorModel) -> Space {
+  editor.level.spaces[editor_space_id(editor)]
+}
+
+///|
 fn builder_supports_formula_input(builder : EditorBuilder) -> Bool {
   match builder {
     AndBuilder | OrBuilder | ImplBuilder | NegBuilder => true
@@ -1026,6 +1075,15 @@ fn parse_space_index_text(text : String) -> Int? {
 }
 
 ///|
+fn parse_editor_space_index(editor : EditorModel) -> Int? {
+  match parse_space_index_text(editor.spaceIndexText) {
+    Some(index) if index >= 0 && index < Level::space_count(editor.level) =>
+      Some(index)
+    _ => None
+  }
+}
+
+///|
 fn selected_entity_kind(editor : EditorModel) -> EntityKind? {
   match editor.builder {
     AtomBuilder =>
@@ -1035,7 +1093,7 @@ fn selected_entity_kind(editor : EditorModel) -> EntityKind? {
     Pi1Builder => Some(Token(Pi1))
     Pi2Builder => Some(Token(Pi2))
     SpaceBuilder =>
-      match parse_space_index_text(editor.spaceIndexText) {
+      match parse_editor_space_index(editor) {
         Some(index) => Some(SpaceBox(index))
         None => None
       }
@@ -1067,8 +1125,8 @@ fn editor_piece_error(editor : EditorModel) -> String? {
     parse_formula_text(editor.formulaText) is None {
     Some("Use A -> B, A & B, A | B, !A")
   } else if builder_supports_space_input(editor.builder) &&
-    parse_space_index_text(editor.spaceIndexText) is None {
-    Some("Use a non-negative space index.")
+    parse_editor_space_index(editor) is None {
+    Some("Use an existing non-negative space index.")
   } else {
     None
   }
@@ -1098,6 +1156,15 @@ fn dismiss_notice(model : AppModel, notice_id : Int) -> AppModel {
 }
 
 ///|
+fn parse_opening_text(text : String) -> Int? {
+  if text == "" {
+    None
+  } else {
+    parse_space_index_text(text)
+  }
+}
+
+///|
 fn apply_editor_change(
   model : AppModel,
   updater : (Level) -> Level,
@@ -1114,6 +1181,7 @@ fn apply_editor_change(
       editor: {
         ..model.editor,
         level: next,
+        activeSpace: clamp_editor_space_index(next, model.editor.activeSpace),
         history: @list.cons(prev, model.editor.history),
       },
     }
@@ -1126,7 +1194,12 @@ fn set_editor_level(model : AppModel, level : Level) -> AppModel {
     ..model,
     notice: None,
     shareCode: None,
-    editor: { ..model.editor, level, history: @list.empty() },
+    editor: {
+      ..model.editor,
+      level,
+      activeSpace: clamp_editor_space_index(level, level.playerStartLoc.space),
+      history: @list.empty(),
+    },
   }
 }
 
@@ -1188,24 +1261,12 @@ fn editor_from_live_board(model : AppModel) -> Level {
   let base = current_or_editor_level(model)
   let level_id = model_level_id(game)
   let is_builtin = is_builtin_level(level_id)
-  make_single_space_level(
-    if is_builtin {
-      now_millis()
-    } else {
-      model.editor.level.id
-    },
-    if is_builtin {
-      "\{base.name} (Remix)"
-    } else {
-      model.editor.level.name
-    },
-    base.description,
-    model_width(game),
-    model_height(game),
-    model_player(game),
-    model_boxes(game).copy(),
-    model_targets(game),
-  )
+  let level = model_to_level(game, base)
+  if is_builtin {
+    { ..level, id: now_millis(), name: "\{base.name} (Remix)" }
+  } else {
+    { ..level, id: model.editor.level.id, name: model.editor.level.name }
+  }
 }
 
 ///|

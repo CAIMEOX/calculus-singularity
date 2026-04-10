@@ -692,7 +692,7 @@ fn level_spacebox_sandbox() -> Level {
       {
         width: 4,
         height: 4,
-        openings: { top: None, right: None, bottom: None, left: Some(1) },
+        openings: { top: None, right: None, bottom: Some(1), left: Some(1) },
         boxes: [
           wall_box("inner_wall", 3, 0),
           term_box("inner_a", atom("A"), 1, 1),

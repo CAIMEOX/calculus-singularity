@@ -23,6 +23,12 @@ const MERGE_DURATION = 0.22
 const MERGE_PI = 3.141592653589793
 
 ///|
+const TRANSFER_DURATION = 0.18
+
+///|
+const SPACE_TRANSITION_DURATION = 0.24
+
+///|
 priv struct MotionPiece {
   x : Double
   y : Double
@@ -35,6 +41,23 @@ priv struct BoardMotion {
   lastUpdatedMs : Double
   pieces : Map[String, MotionPiece]
   merges : Array[MergeEffect]
+  transfers : Array[TransferEffect]
+}
+
+///|
+priv enum SpaceTransitionMode {
+  Entering
+  Exiting
+} derive(Eq)
+
+///|
+priv struct SpaceTransition {
+  lastUpdatedMs : Double
+  progress : Double
+  mode : SpaceTransitionMode
+  fromBoard : GameModel
+  toBoard : GameModel
+  hostPosition : Position
 }
 
 ///|
@@ -68,6 +91,16 @@ priv struct MergeEffect {
   progress : Double
   sourceA : MergeSource
   sourceB : MergeSource
+}
+
+///|
+priv struct TransferEffect {
+  pieceId : String
+  kind : EntityKind
+  x : Int
+  y : Int
+  progress : Double
+  appearing : Bool
 }
 
 ///|
@@ -175,21 +208,28 @@ fn motion_piece_is_settled(piece : MotionPiece, target : BoardTarget) -> Bool {
 }
 
 ///|
+const MAX_SPACE_CAMERA_SCALE = 12.0
+
+///|
 fn stationary_piece(target : BoardTarget) -> MotionPiece {
   { x: target_x(target), y: target_y(target), vx: 0.0, vy: 0.0 }
 }
 
 ///|
-fn board_targets(game : GameModel) -> Array[BoardTarget] {
-  let targets = [
-    {
+fn board_targets(
+  game : GameModel,
+  show_player? : Bool = true,
+) -> Array[BoardTarget] {
+  let targets = []
+  if show_player {
+    targets.push({
       id: PLAYER_PIECE_ID,
       x: model_player(game).x,
       y: model_player(game).y,
       kind: None,
       isPlayer: true,
-    },
-  ]
+    })
+  }
   for box in model_boxes(game) {
     if is_movable_kind(box.kind) {
       targets.push({
@@ -346,14 +386,95 @@ fn advance_merge_effects(
 }
 
 ///|
+fn build_transfer_effect(
+  box : Box,
+  appearing : Bool,
+) -> TransferEffect {
+  {
+    pieceId: box.id,
+    kind: box.kind,
+    x: box.position.x,
+    y: box.position.y,
+    progress: 0.0,
+    appearing,
+  }
+}
+
+///|
+fn detect_transfer_effects(
+  prev_display : GameModel,
+  next_display : GameModel,
+) -> Array[TransferEffect] {
+  let effects = []
+  let active_space = model_player_space(next_display)
+  let prev_boxes = model_boxes(prev_display).filter(box => {
+    is_movable_kind(box.kind)
+  })
+  let next_boxes = model_boxes(next_display).filter(box => {
+    is_movable_kind(box.kind)
+  })
+  for prev_box in prev_boxes {
+    if next_boxes.search_by(next_box => next_box.id == prev_box.id) is None {
+      match model_box_space(next_display, prev_box.id) {
+        Some(space_id) if space_id != active_space =>
+          effects.push(build_transfer_effect(prev_box, false))
+        _ => ()
+      }
+    }
+  }
+  for next_box in next_boxes {
+    if prev_boxes.search_by(prev_box => prev_box.id == next_box.id) is None {
+      match model_box_space(prev_display, next_box.id) {
+        Some(space_id) if space_id != active_space =>
+          effects.push(build_transfer_effect(next_box, true))
+        _ => ()
+      }
+    }
+  }
+  effects
+}
+
+///|
+fn advance_transfer_effect(effect : TransferEffect, dt : Double) -> TransferEffect? {
+  let progress = (effect.progress + dt / TRANSFER_DURATION).min(1.0)
+  if progress >= 1.0 {
+    None
+  } else {
+    Some({ ..effect, progress })
+  }
+}
+
+///|
+fn advance_transfer_effects(
+  motion : BoardMotion?,
+  timestamp : Double,
+) -> Array[TransferEffect] {
+  match motion {
+    None => []
+    Some(current) => {
+      let dt = motion_dt(motion, timestamp)
+      let next = []
+      for effect in current.transfers {
+        match advance_transfer_effect(effect, dt) {
+          Some(active) => next.push(active)
+          None => ()
+        }
+      }
+      next
+    }
+  }
+}
+
+///|
 fn build_motion_from_seed(
   seed : Map[String, MotionPiece],
   game : GameModel,
   timestamp : Double,
   merges? : Array[MergeEffect] = [],
+  transfers? : Array[TransferEffect] = [],
 ) -> BoardMotion? {
   let pieces : Map[String, MotionPiece] = {}
-  let mut active = merges.length() > 0
+  let mut active = merges.length() > 0 || transfers.length() > 0
   for target in board_targets(game) {
     let piece = match seed.get(target.id) {
       Some(existing) => existing
@@ -365,7 +486,7 @@ fn build_motion_from_seed(
     pieces[target.id] = piece
   }
   if active {
-    Some({ lastUpdatedMs: timestamp, pieces, merges })
+    Some({ lastUpdatedMs: timestamp, pieces, merges, transfers })
   } else {
     None
   }
@@ -376,6 +497,11 @@ fn same_board_shape(left : GameModel, right : GameModel) -> Bool {
   model_level_id(left) == model_level_id(right) &&
   model_width(left) == model_width(right) &&
   model_height(left) == model_height(right)
+}
+
+///|
+fn same_active_space(left : GameModel, right : GameModel) -> Bool {
+  model_player_space(left) == model_player_space(right)
 }
 
 ///|
@@ -407,8 +533,85 @@ fn should_animate_transition(
   prev.viewMode == Play &&
   next.viewMode == Play &&
   !same_board_pose(prev_display, next_display) &&
+  same_active_space(prev_display, next_display) &&
   same_board_shape(prev_display, next_display) &&
   step_delta(prev, next) <= 1
+}
+
+///|
+fn find_host_space_box(game : GameModel, child_space : Int) -> Box? {
+  let boxes = model_boxes(game)
+  match
+    boxes.search_by(box => {
+      match box.kind {
+        SpaceBox(index) => index == child_space
+        _ => false
+      }
+    }) {
+    Some(index) => Some(boxes[index])
+    None => None
+  }
+}
+
+///|
+fn detect_space_transition(
+  prev : AppModel,
+  next : AppModel,
+  prev_display : GameModel,
+  next_display : GameModel,
+) -> SpaceTransition? {
+  guard prev.viewMode == Play && next.viewMode == Play else { return None }
+  guard model_level_id(prev_display) == model_level_id(next_display) else {
+    return None
+  }
+  guard step_delta(prev, next) <= 1 else { return None }
+  let prev_space = model_player_space(prev_display)
+  let next_space = model_player_space(next_display)
+  guard prev_space != next_space else { return None }
+  match find_host_space_box(prev_display, next_space) {
+    Some(host_box) =>
+      Some({
+        lastUpdatedMs: 0.0,
+        progress: 0.0,
+        mode: Entering,
+        fromBoard: prev_display,
+        toBoard: next_display,
+        hostPosition: host_box.position,
+      })
+    None =>
+      match find_host_space_box(next_display, prev_space) {
+        Some(host_box) =>
+          Some({
+            lastUpdatedMs: 0.0,
+            progress: 0.0,
+            mode: Exiting,
+            fromBoard: prev_display,
+            toBoard: next_display,
+            hostPosition: host_box.position,
+          })
+        None => None
+      }
+  }
+}
+
+///|
+fn sync_space_transition(prev : AppModel, next : AppModel) -> AppModel {
+  if next.viewMode != Play || prev.viewMode != Play {
+    { ..next, spaceTransition: None }
+  } else {
+    let prev_display = display_game(prev)
+    let next_display = display_game(next)
+    match detect_space_transition(prev, next, prev_display, next_display) {
+      Some(transition) =>
+        { ..next, spaceTransition: Some(transition), boardMotion: None }
+      None =>
+        if !same_active_space(prev_display, next_display) {
+          { ..next, spaceTransition: None }
+        } else {
+          next
+        }
+    }
+  }
 }
 
 ///|
@@ -424,9 +627,13 @@ fn sync_board_motion(prev : AppModel, next : AppModel) -> AppModel {
       let timestamp = motion_sync_timestamp(prev.boardMotion)
       let seed = advance_motion_seed(prev.boardMotion, prev_display, timestamp)
       let merges = advance_merge_effects(prev.boardMotion, timestamp)
+      let transfers = advance_transfer_effects(prev.boardMotion, timestamp)
       match detect_merge_effect(prev_display, next_display) {
         Some(effect) => merges.push(effect)
         None => ()
+      }
+      for effect in detect_transfer_effects(prev_display, next_display) {
+        transfers.push(effect)
       }
       {
         ..next,
@@ -435,6 +642,7 @@ fn sync_board_motion(prev : AppModel, next : AppModel) -> AppModel {
           next_display,
           timestamp,
           merges~,
+          transfers~,
         ),
       }
     } else if !same_board_pose(prev_display, next_display) {
@@ -457,6 +665,7 @@ fn step_board_motion(model : AppModel, timestamp : Double) -> AppModel {
         timestamp,
       )
       let merges = advance_merge_effects(Some(current), timestamp)
+      let transfers = advance_transfer_effects(Some(current), timestamp)
       {
         ..model,
         boardMotion: build_motion_from_seed(
@@ -464,10 +673,48 @@ fn step_board_motion(model : AppModel, timestamp : Double) -> AppModel {
           display_game(model),
           timestamp,
           merges~,
+          transfers~,
         ),
       }
     }
   }
+}
+
+///|
+fn step_space_transition(model : AppModel, timestamp : Double) -> AppModel {
+  guard model.viewMode == Play else { { ..model, spaceTransition: None } }
+  match model.spaceTransition {
+    None => model
+    Some(current) => {
+      let dt = if current.lastUpdatedMs <= 0.0 {
+        1.0 / 60.0
+      } else {
+        ((timestamp - current.lastUpdatedMs) / 1000.0)
+        .max(0.0)
+        .min(MAX_FRAME_DT)
+      }
+      let progress = (current.progress + dt / SPACE_TRANSITION_DURATION).min(
+        1.0,
+      )
+      if progress >= 1.0 {
+        { ..model, spaceTransition: None }
+      } else {
+        {
+          ..model,
+          spaceTransition: Some({
+            ..current,
+            lastUpdatedMs: timestamp,
+            progress,
+          }),
+        }
+      }
+    }
+  }
+}
+
+///|
+fn step_play_animations(model : AppModel, timestamp : Double) -> AppModel {
+  step_space_transition(step_board_motion(model, timestamp), timestamp)
 }
 
 ///|
@@ -542,13 +789,49 @@ fn merge_birth_scale_for(motion : BoardMotion?, target_id : String) -> Double {
 }
 
 ///|
+fn transfer_ease(progress : Double) -> Double {
+  1.0 - (1.0 - progress) * (1.0 - progress)
+}
+
+///|
+fn transfer_birth_scale(progress : Double) -> Double {
+  let eased = transfer_ease(progress)
+  0.2 + eased * 0.8 + @math.sin(progress * MERGE_PI) * 0.08 * (1.0 - eased)
+}
+
+///|
+fn transfer_ghost_scale(progress : Double) -> Double {
+  1.0 - transfer_ease(progress) * 0.82
+}
+
+///|
+fn transfer_ghost_opacity(progress : Double) -> Double {
+  0.0.max(0.9 - transfer_ease(progress) * 0.9)
+}
+
+///|
+fn transfer_birth_scale_for(motion : BoardMotion?, target_id : String) -> Double {
+  match motion {
+    None => 1.0
+    Some(current) =>
+      match current.transfers.search_by(effect => {
+        effect.appearing && effect.pieceId == target_id
+      }) {
+        Some(index) => transfer_birth_scale(current.transfers[index].progress)
+        None => 1.0
+      }
+  }
+}
+
+///|
 fn board_render_pieces(
   game : GameModel,
   hovered_box_id : String?,
   motion : BoardMotion?,
+  show_player? : Bool = true,
 ) -> Array[BoardRenderPiece] {
   let render_pieces = []
-  for target in board_targets(game) {
+  for target in board_targets(game, show_player~) {
     let piece = match motion {
       Some(current) =>
         match current.pieces.get(target.id) {
@@ -563,6 +846,11 @@ fn board_render_pieces(
     } else {
       merge_birth_scale_for(motion, target.id)
     }
+    let transfer_scale = if target.isPlayer {
+      1.0
+    } else {
+      transfer_birth_scale_for(motion, target.id)
+    }
     render_pieces.push({
       id: target.id,
       x: target.x,
@@ -575,11 +863,38 @@ fn board_render_pieces(
       },
       translateX: (piece.x - target_x(target)) * 100.0,
       translateY: (piece.y - target_y(target)) * 100.0,
-      scaleX: scale_x * merge_scale,
-      scaleY: scale_y * merge_scale,
+      scaleX: scale_x * merge_scale * transfer_scale,
+      scaleY: scale_y * merge_scale * transfer_scale,
     })
   }
   render_pieces
+}
+
+///|
+fn transfer_ghosts(motion : BoardMotion?) -> Array[BoardRenderGhost] {
+  match motion {
+    None => []
+    Some(current) => {
+      let ghosts = []
+      for effect in current.transfers {
+        if !effect.appearing {
+          let scale = transfer_ghost_scale(effect.progress)
+          ghosts.push({
+            id: "transfer-\{effect.pieceId}",
+            kind: effect.kind,
+            x: effect.x,
+            y: effect.y,
+            translateX: 0.0,
+            translateY: 0.0,
+            scaleX: scale,
+            scaleY: scale,
+            opacity: transfer_ghost_opacity(effect.progress),
+          })
+        }
+      }
+      ghosts
+    }
+  }
 }
 
 ///|

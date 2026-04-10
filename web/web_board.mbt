@@ -8,6 +8,50 @@ priv struct BoardLookup {
 }
 
 ///|
+priv struct SpaceThumbnail {
+  width : Int
+  height : Int
+  boxes : Array[Box]
+  targets : Array[Target]
+  player : Position?
+}
+
+///|
+fn level_space_thumbnail(level : Level, space_id : Int) -> SpaceThumbnail? {
+  if space_id >= 0 && space_id < level.spaces.length() {
+    let space = level.spaces[space_id]
+    Some({
+      width: space.width,
+      height: space.height,
+      boxes: space.boxes,
+      targets: space.targets,
+      player: if level.playerStartLoc.space == space_id {
+        Some(level.playerStartLoc.pos)
+      } else {
+        None
+      },
+    })
+  } else {
+    None
+  }
+}
+
+///|
+fn model_space_thumbnail(game : GameModel, space_id : Int) -> SpaceThumbnail? {
+  match model_space(game, space_id) {
+    Some(space) =>
+      Some({
+        width: space.width,
+        height: space.height,
+        boxes: space.boxes,
+        targets: space.targets,
+        player: model_space_player(game, space_id),
+      })
+    None => None
+  }
+}
+
+///|
 fn entity_badge(kind : EntityKind, compact? : Bool = false) -> @html.Html {
   if compact {
     @html.span(class=entity_symbol_class(kind), entity_symbol(kind))
@@ -128,8 +172,113 @@ fn entity_pill_class(kind : EntityKind) -> String {
 }
 
 ///|
-fn crate_class(kind : EntityKind, hovered : Bool) -> String {
-  let tone_class = match kind {
+fn space_thumb_cell_class(
+  boxes : Array[Box],
+  targets : Array[Target],
+  pos : Position,
+) -> String {
+  let has_target = targets.search_by(target => target.position == pos)
+    is Some(_)
+  let box = boxes.search_by(box => box.position == pos)
+  let floor_class = if has_target {
+    "space-thumb-cell space-thumb-cell--target"
+  } else {
+    "space-thumb-cell space-thumb-cell--floor"
+  }
+  match box {
+    Some(index) =>
+      match boxes[index].kind {
+        Wall => "\{floor_class} space-thumb-cell--wall"
+        SpaceBox(_) => "\{floor_class} space-thumb-cell--nested"
+        _ => "\{floor_class} space-thumb-cell--box"
+      }
+    None => floor_class
+  }
+}
+
+///|
+fn space_thumbnail_view(index : Int, thumbnail : SpaceThumbnail) -> @html.Html {
+  let lookup = build_board_lookup(
+    thumbnail.width,
+    thumbnail.height,
+    thumbnail.boxes,
+    thumbnail.targets,
+  )
+  let cells : Array[@html.Html] = []
+  for y in 0..<thumbnail.height {
+    for x in 0..<thumbnail.width {
+      let pos : Position = { x, y }
+      let target = find_target_at(
+        thumbnail.width,
+        thumbnail.targets,
+        lookup,
+        pos,
+      )
+      let box = find_box_at(thumbnail.width, thumbnail.boxes, lookup, pos)
+      let cell_children : Array[@html.Html] = []
+      match target {
+        Some(_) =>
+          cell_children.push(
+            @html.div(class="space-thumb-target-glow pointer-events-none", empty_children),
+          )
+        None => ()
+      }
+      match box {
+        Some(b) =>
+          match b.kind {
+            Wall => ()
+            kind =>
+              cell_children.push(
+                @html.div(class=space_thumb_piece_class(kind), [
+                  @html.span(class="space-thumb-symbol", entity_symbol(kind)),
+                ]),
+              )
+          }
+        None => ()
+      }
+      match thumbnail.player {
+        Some(player_pos) if player_pos == pos =>
+          cell_children.push(
+            @html.div(class="space-thumb-piece space-thumb-piece--player", [
+              @html.span(class="space-thumb-player-symbol", "λ"),
+            ]),
+          )
+        _ => ()
+      }
+      cells.push(
+        @html.div(
+          class=space_thumb_cell_class(thumbnail.boxes, thumbnail.targets, pos),
+          cell_children,
+        ),
+      )
+    }
+  }
+  let _ = index
+  @html.div(
+    class="space-thumb-grid",
+    style=[
+      "grid-template-columns: repeat(\{thumbnail.width}, minmax(0, 1fr));",
+      "grid-template-rows: repeat(\{thumbnail.height}, minmax(0, 1fr));",
+    ],
+    cells,
+  )
+}
+
+///|
+fn compact_entity_view(
+  kind : EntityKind,
+  thumbnail? : SpaceThumbnail? = None,
+) -> @html.Html {
+  match (kind, thumbnail) {
+    (SpaceBox(index), Some(space_thumb)) =>
+      space_thumbnail_view(index, space_thumb)
+    _ => entity_badge(kind, compact=true)
+  }
+}
+
+///|
+fn entity_tone_class(kind : EntityKind) -> String {
+  match kind {
     Term(Atom(_)) => "board-crate--atom"
     Term(Implication(_, _)) => "board-crate--implication"
     Term(And(_, _)) => "board-crate--and"
@@ -140,11 +289,21 @@ fn crate_class(kind : EntityKind, hovered : Bool) -> String {
     SpaceBox(_) => "board-crate--space"
     Wall => "board-crate--wall"
   }
+}
+
+///|
+fn crate_class(kind : EntityKind, hovered : Bool) -> String {
+  let tone_class = entity_tone_class(kind)
   if hovered {
     "board-crate \{tone_class} board-crate--hover"
   } else {
     "board-crate \{tone_class}"
   }
+}
+
+///|
+fn space_thumb_piece_class(kind : EntityKind) -> String {
+  "space-thumb-piece \{entity_tone_class(kind)}"
 }
 
 ///|
@@ -334,6 +493,7 @@ fn board_ghost_slot_style(ghost : BoardRenderGhost) -> Array[String] {
 fn board_entity_view(
   piece : BoardRenderPiece,
   dispatch : @rabbita.Dispatch[AppMsg],
+  thumbnail? : SpaceThumbnail? = None,
 ) -> @html.Html {
   let translate_style = [board_entity_translate(piece)]
   let scale_style = [board_entity_scale(piece)]
@@ -372,7 +532,7 @@ fn board_entity_view(
             class="\{crate_class(kind, piece.hovered)} board-entity-scale",
             style=scale_style,
             attrs~,
-            entity_badge(kind, compact=true),
+            compact_entity_view(kind, thumbnail~),
           ),
         ],
       ),
@@ -403,12 +563,20 @@ fn board_entity_layer(
   motion : BoardMotion?,
   width : Int,
   height : Int,
+  show_player? : Bool = true,
 ) -> @html.Html {
   let pieces : Map[String, @html.Html] = {}
-  for piece in board_render_pieces(game, hovered_box_id, motion) {
-    pieces[piece.id] = board_entity_view(piece, dispatch)
+  for piece in board_render_pieces(game, hovered_box_id, motion, show_player~) {
+    let thumbnail = match piece.kind {
+      Some(SpaceBox(index)) => model_space_thumbnail(game, index)
+      _ => None
+    }
+    pieces[piece.id] = board_entity_view(piece, dispatch, thumbnail~)
   }
   for ghost in merge_ghosts(motion) {
+    pieces[ghost.id] = board_ghost_view(ghost)
+  }
+  for ghost in transfer_ghosts(motion) {
     pieces[ghost.id] = board_ghost_view(ghost)
   }
   @html.div(
@@ -428,6 +596,8 @@ fn board_grid_view(
   dispatch : @rabbita.Dispatch[AppMsg],
   fit? : BoardFit? = None,
   motion? : BoardMotion? = None,
+  frameless? : Bool = false,
+  show_player? : Bool = true,
 ) -> @html.Html {
   let width = model_width(game)
   let height = model_height(game)
@@ -494,19 +664,30 @@ fn board_grid_view(
         ["aspect-ratio: \{width} / \{height};"],
       )
   }
-  @html.div(class="game-grid-frame p-4 md:p-6", [
-    @html.div(class=shell_class, style=shell_style, [
-      @html.div(
-        class="grid h-full w-full gap-px",
-        style=[
-          "grid-template-columns: repeat(\{width}, minmax(0, 1fr));",
-          "grid-template-rows: repeat(\{height}, minmax(0, 1fr));",
-        ],
-        cells,
-      ),
-      board_entity_layer(game, hovered_box_id, dispatch, motion, width, height),
-    ]),
+  let surface = @html.div(class=shell_class, style=shell_style, [
+    @html.div(
+      class="grid h-full w-full gap-px",
+      style=[
+        "grid-template-columns: repeat(\{width}, minmax(0, 1fr));",
+        "grid-template-rows: repeat(\{height}, minmax(0, 1fr));",
+      ],
+      cells,
+    ),
+    board_entity_layer(
+      game,
+      hovered_box_id,
+      dispatch,
+      motion,
+      width,
+      height,
+      show_player~,
+    ),
   ])
+  if frameless {
+    surface
+  } else {
+    @html.div(class="game-grid-frame p-4 md:p-6", [surface])
+  }
 }
 
 ///|
@@ -702,11 +883,17 @@ fn editor_grid_view(
   fit? : BoardFit? = None,
 ) -> @html.Html {
   let level = editor.level
-  let width = level.width
-  let height = level.height
-  let player = level.playerStart
-  let boxes = level.boxes
-  let targets = level.targets
+  let space_id = editor_space_id(editor)
+  let space = editor_space(editor)
+  let width = space.width
+  let height = space.height
+  let player = if level.playerStartLoc.space == space_id {
+    Some(level.playerStartLoc.pos)
+  } else {
+    None
+  }
+  let boxes = space.boxes
+  let targets = space.targets
   let lookup = build_board_lookup(width, height, boxes, targets)
   let cells : Array[@html.Html] = []
   for y in 0..<height {
@@ -714,7 +901,10 @@ fn editor_grid_view(
       let pos : Position = { x, y }
       let target = find_target_at(width, targets, lookup, pos)
       let box = find_box_at(width, boxes, lookup, pos)
-      let is_player = player == pos
+      let is_player = match player {
+        Some(player_pos) => player_pos == pos
+        None => false
+      }
       let is_wall = match box {
         Some(b) => is_wall_kind(b.kind)
         None => false
@@ -744,10 +934,14 @@ fn editor_grid_view(
               ),
             )
           } else {
+            let thumbnail = match b.kind {
+              SpaceBox(index) => level_space_thumbnail(editor.level, index)
+              _ => None
+            }
             cell_children.push(
               @html.div(
                 class=crate_class(b.kind, false),
-                entity_badge(b.kind, compact=true),
+                compact_entity_view(b.kind, thumbnail~),
               ),
             )
           }

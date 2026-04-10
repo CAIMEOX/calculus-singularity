@@ -7,6 +7,14 @@ pub(all) struct SpaceOpenings {
 } derive(Eq, ToJson, @json.FromJson)
 
 ///|
+pub(all) enum SpaceSide {
+  TopSide
+  RightSide
+  BottomSide
+  LeftSide
+} derive(Eq, ToJson, @json.FromJson)
+
+///|
 pub(all) struct LocatedPosition {
   space : Int
   pos : Position
