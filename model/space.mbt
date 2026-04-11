@@ -1,9 +1,15 @@
 ///|
+pub(all) struct SpaceOpening {
+  offset : Int
+  viaPortal : String
+} derive(Eq, ToJson, @json.FromJson)
+
+///|
 pub(all) struct SpaceOpenings {
-  top : Int?
-  right : Int?
-  bottom : Int?
-  left : Int?
+  top : SpaceOpening?
+  right : SpaceOpening?
+  bottom : SpaceOpening?
+  left : SpaceOpening?
 } derive(Eq, ToJson, @json.FromJson)
 
 ///|
@@ -28,3 +34,8 @@ pub(all) struct Space {
   boxes : Array[Box]
   targets : Array[Target]
 } derive(Eq, ToJson, @json.FromJson)
+
+///|
+pub fn opening(offset : Int, via_portal : String) -> SpaceOpening {
+  { offset, viaPortal: via_portal }
+}

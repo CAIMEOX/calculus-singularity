@@ -10,6 +10,14 @@ fn closed_space_openings() -> SpaceOpenings {
 }
 
 ///|
+fn clamp_opening(opening : SpaceOpening?, limit : Int) -> SpaceOpening? {
+  match opening {
+    Some(value) if value.offset >= 0 && value.offset < limit => Some(value)
+    _ => None
+  }
+}
+
+///|
 fn default_space(width? : Int = 6, height? : Int = 6) -> Space {
   { width, height, openings: closed_space_openings(), boxes: [], targets: [] }
 }
@@ -86,22 +94,10 @@ fn clamp_openings(
   height : Int,
 ) -> SpaceOpenings {
   {
-    top: match openings.top {
-      Some(x) if x >= 0 && x < width => Some(x)
-      _ => None
-    },
-    right: match openings.right {
-      Some(y) if y >= 0 && y < height => Some(y)
-      _ => None
-    },
-    bottom: match openings.bottom {
-      Some(x) if x >= 0 && x < width => Some(x)
-      _ => None
-    },
-    left: match openings.left {
-      Some(y) if y >= 0 && y < height => Some(y)
-      _ => None
-    },
+    top: clamp_opening(openings.top, width),
+    right: clamp_opening(openings.right, height),
+    bottom: clamp_opening(openings.bottom, width),
+    left: clamp_opening(openings.left, height),
   }
 }
 
@@ -133,14 +129,26 @@ fn openings_after_insert(
     X =>
       {
         ..openings,
-        top: openings.top.map(x => shift_insert(x, threshold)),
-        bottom: openings.bottom.map(x => shift_insert(x, threshold)),
+        top: openings.top.map(value => {
+          ..value,
+          offset: shift_insert(value.offset, threshold),
+        }),
+        bottom: openings.bottom.map(value => {
+          ..value,
+          offset: shift_insert(value.offset, threshold),
+        }),
       }
     Y =>
       {
         ..openings,
-        right: openings.right.map(y => shift_insert(y, threshold)),
-        left: openings.left.map(y => shift_insert(y, threshold)),
+        right: openings.right.map(value => {
+          ..value,
+          offset: shift_insert(value.offset, threshold),
+        }),
+        left: openings.left.map(value => {
+          ..value,
+          offset: shift_insert(value.offset, threshold),
+        }),
       }
   }
 }
@@ -156,13 +164,15 @@ fn openings_after_delete(
       {
         ..openings,
         top: match openings.top {
-          Some(x) if x == index => None
-          Some(x) => Some(shift_delete(x, index))
+          Some(value) if value.offset == index => None
+          Some(value) =>
+            Some({ ..value, offset: shift_delete(value.offset, index) })
           None => None
         },
         bottom: match openings.bottom {
-          Some(x) if x == index => None
-          Some(x) => Some(shift_delete(x, index))
+          Some(value) if value.offset == index => None
+          Some(value) =>
+            Some({ ..value, offset: shift_delete(value.offset, index) })
           None => None
         },
       }
@@ -170,13 +180,15 @@ fn openings_after_delete(
       {
         ..openings,
         right: match openings.right {
-          Some(y) if y == index => None
-          Some(y) => Some(shift_delete(y, index))
+          Some(value) if value.offset == index => None
+          Some(value) =>
+            Some({ ..value, offset: shift_delete(value.offset, index) })
           None => None
         },
         left: match openings.left {
-          Some(y) if y == index => None
-          Some(y) => Some(shift_delete(y, index))
+          Some(value) if value.offset == index => None
+          Some(value) =>
+            Some({ ..value, offset: shift_delete(value.offset, index) })
           None => None
         },
       }
@@ -453,7 +465,7 @@ pub fn Level::set_space_opening(
   level : Level,
   space_id : Int,
   side : SpaceSide,
-  value : Int?,
+  value : SpaceOpening?,
 ) -> Level {
   guard space_id >= 0 && space_id < level.spaces.length() else { return level }
   let space = level.spaces[space_id]

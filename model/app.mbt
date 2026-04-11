@@ -692,7 +692,12 @@ fn level_spacebox_sandbox() -> Level {
       {
         width: 5,
         height: 5,
-        openings: { top: None, right: None, bottom: Some(2), left: Some(2) },
+        openings: {
+          top: None,
+          right: None,
+          bottom: Some(opening(2, "0:space_1_box")),
+          left: Some(opening(2, "0:space_1_box")),
+        },
         boxes: [
           wall_box("inner_wall", 4, 0),
           term_box("inner_a", atom("A"), 1, 1),
@@ -717,36 +722,122 @@ fn level_nested_space_stack() -> Level {
         width: 6,
         height: 3,
         openings: { top: None, right: None, bottom: None, left: None },
-        boxes: [space_box("space_1_box", 1, 5, 1), term_box("root_r", atom("R"), 2, 0)],
+        boxes: [
+          space_box("space_1_box", 1, 5, 1),
+          term_box("root_r", atom("R"), 2, 0),
+        ],
         targets: [],
       },
       {
         width: 5,
         height: 5,
-        openings: { top: None, right: None, bottom: None, left: Some(2) },
-        boxes: [space_box("space_2_box", 2, 4, 2), term_box("inner_a", atom("A"), 2, 1)],
+        openings: {
+          top: None,
+          right: None,
+          bottom: None,
+          left: Some(opening(2, "0:space_1_box")),
+        },
+        boxes: [
+          space_box("space_2_box", 2, 4, 2),
+          term_box("inner_a", atom("A"), 2, 1),
+        ],
         targets: [],
       },
       {
         width: 5,
         height: 5,
-        openings: { top: None, right: None, bottom: None, left: Some(2) },
-        boxes: [space_box("space_3_box", 3, 4, 2), token_box("inner_pi1", Pi1, 2, 1)],
+        openings: {
+          top: None,
+          right: None,
+          bottom: None,
+          left: Some(opening(2, "1:space_2_box")),
+        },
+        boxes: [
+          space_box("space_3_box", 3, 4, 2),
+          token_box("inner_pi1", Pi1, 2, 1),
+        ],
         targets: [],
       },
       {
         width: 5,
         height: 5,
-        openings: { top: None, right: None, bottom: None, left: Some(2) },
-        boxes: [space_box("space_4_box", 4, 4, 2), token_box("inner_pi2", Pi2, 2, 3)],
+        openings: {
+          top: None,
+          right: None,
+          bottom: None,
+          left: Some(opening(2, "2:space_3_box")),
+        },
+        boxes: [
+          space_box("space_4_box", 4, 4, 2),
+          token_box("inner_pi2", Pi2, 2, 3),
+        ],
         targets: [],
       },
       {
         width: 5,
         height: 5,
-        openings: { top: None, right: None, bottom: None, left: Some(2) },
+        openings: {
+          top: None,
+          right: None,
+          bottom: None,
+          left: Some(opening(2, "3:space_4_box")),
+        },
         boxes: [term_box("deep_q", atom("Q"), 2, 2)],
         targets: [goal("deep_goal", atom("Q"), 4, 2)],
+      },
+    ],
+  )
+}
+
+///|
+fn level_cyclic_sandbox() -> Level {
+  make_space_level(
+    17,
+    "Cyclic Sandbox",
+    "A self-referential room. Push A through the loop and climb into the upper chamber.",
+    0,
+    { space: 0, pos: pos(1, 3) },
+    [
+      {
+        width: 7,
+        height: 7,
+        openings: {
+          top: Some(opening(3, "0:self_box")),
+          right: None,
+          bottom: None,
+          left: Some(opening(3, "0:self_box")),
+        },
+        boxes: [
+          wall_box("w00", 0, 0),
+          wall_box("w10", 1, 0),
+          wall_box("w20", 2, 0),
+          wall_box("w40", 4, 0),
+          wall_box("w50", 5, 0),
+          wall_box("w60", 6, 0),
+          wall_box("w01", 0, 1),
+          wall_box("w61", 6, 1),
+          wall_box("w02", 0, 2),
+          wall_box("w12", 1, 2),
+          wall_box("w22", 2, 2),
+          wall_box("w42", 4, 2),
+          wall_box("w52", 5, 2),
+          wall_box("w62", 6, 2),
+          wall_box("w64", 6, 4),
+          wall_box("w05", 0, 5),
+          wall_box("w65", 6, 5),
+          wall_box("w06", 0, 6),
+          wall_box("w16", 1, 6),
+          wall_box("w26", 2, 6),
+          wall_box("w36", 3, 6),
+          wall_box("w46", 4, 6),
+          wall_box("w56", 5, 6),
+          wall_box("w66", 6, 6),
+          wall_box("pin_right", 4, 3),
+          space_box("self_box", 0, 3, 3),
+          term_box("loop_a", atom("A"), 2, 3),
+          token_box("loop_pi1", Pi1, 5, 5),
+        ],
+        targets: [goal("goal_a", atom("A"), 4, 1)],
       },
     ],
   )
@@ -770,6 +861,7 @@ let levels : Array[Level] = [
   level_introduction_or(),
   level_spacebox_sandbox(),
   level_nested_space_stack(),
+  level_cyclic_sandbox(),
 ]
 
 ///|

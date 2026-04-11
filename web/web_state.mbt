@@ -8,6 +8,7 @@ using @model {
   type Level,
   type Position,
   type Space,
+  type SpaceOpening,
   type SpaceSide,
   type Target,
   type Tool,
@@ -26,6 +27,7 @@ using @model {
   load_replay,
   load_shared_level,
   model_to_level,
+  opening,
   model_boxes,
   model_box_space,
   model_height,
@@ -35,6 +37,8 @@ using @model {
   model_move_count,
   model_parent_space,
   model_player,
+  model_player_host_position,
+  model_player_nesting_depth,
   model_player_space,
   model_space,
   model_space_view,
@@ -198,7 +202,8 @@ priv enum AppMsg {
   EditorSetTool(Tool)
   EditorSelectSpace(Int)
   EditorAddSpace
-  EditorSetOpening(SpaceSide, String)
+  EditorSetOpeningOffset(SpaceSide, String)
+  EditorSetOpeningPortal(SpaceSide, String)
   EditorSetBuilder(String)
   EditorSetAtomName(String)
   EditorSetSpaceIndex(String)
@@ -1156,11 +1161,42 @@ fn dismiss_notice(model : AppModel, notice_id : Int) -> AppModel {
 }
 
 ///|
-fn parse_opening_text(text : String) -> Int? {
+fn parse_opening_offset(text : String) -> Int? {
   if text == "" {
     None
   } else {
     parse_space_index_text(text)
+  }
+}
+
+///|
+fn opening_portal_text(value : SpaceOpening?) -> String {
+  match value {
+    Some(opening) => opening.viaPortal
+    None => ""
+  }
+}
+
+///|
+fn opening_offset_text(value : SpaceOpening?) -> String {
+  match value {
+    Some(opening) => "\{opening.offset}"
+    None => ""
+  }
+}
+
+///|
+fn updated_opening(
+  current : SpaceOpening?,
+  offset? : Int? = match current {
+    Some(value) => Some(value.offset)
+    None => None
+  },
+  via_portal? : String = opening_portal_text(current),
+) -> SpaceOpening? {
+  match offset {
+    Some(value) if via_portal != "" => Some(opening(value, via_portal))
+    _ => None
   }
 }
 

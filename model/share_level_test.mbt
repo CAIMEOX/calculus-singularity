@@ -3,6 +3,7 @@ using @model {
   type Level,
   load_shared_level,
   make_space_level,
+  opening,
   save_shared_level,
 }
 
@@ -33,7 +34,12 @@ test "shared level codec round-trips a compact draft" {
       {
         width: 6,
         height: 5,
-        openings: { top: None, right: Some(2), bottom: None, left: None },
+        openings: {
+          top: None,
+          right: Some(opening(2, "0:s")),
+          bottom: None,
+          left: None,
+        },
         boxes: [
           { id: "a", position: { x: 0, y: 0 }, kind: Wall },
           { id: "b", position: { x: 2, y: 1 }, kind: Token(Pi1) },
@@ -61,7 +67,12 @@ test "shared level codec round-trips a compact draft" {
       {
         width: 4,
         height: 4,
-        openings: { top: None, right: None, bottom: None, left: Some(2) },
+        openings: {
+          top: None,
+          right: None,
+          bottom: None,
+          left: Some(opening(2, "0:s")),
+        },
         boxes: [{ id: "inner", position: { x: 1, y: 1 }, kind: Token(Pi2) }],
         targets: [
           { id: "inner_target", position: { x: 2, y: 2 }, requiredKind: None },

@@ -446,14 +446,37 @@ fn app_update(
           },
         })
       }
-      EditorSetOpening(side, value) =>
+      EditorSetOpeningOffset(side, value) =>
         no_cmd(
           apply_editor_change(model, level => {
+            let current = match side {
+              TopSide => editor_space(model.editor).openings.top
+              RightSide => editor_space(model.editor).openings.right
+              BottomSide => editor_space(model.editor).openings.bottom
+              LeftSide => editor_space(model.editor).openings.left
+            }
             Level::set_space_opening(
               level,
               editor_space_id(model.editor),
               side,
-              parse_opening_text(value),
+              updated_opening(current, offset=parse_opening_offset(value)),
+            )
+          }),
+        )
+      EditorSetOpeningPortal(side, value) =>
+        no_cmd(
+          apply_editor_change(model, level => {
+            let current = match side {
+              TopSide => editor_space(model.editor).openings.top
+              RightSide => editor_space(model.editor).openings.right
+              BottomSide => editor_space(model.editor).openings.bottom
+              LeftSide => editor_space(model.editor).openings.left
+            }
+            Level::set_space_opening(
+              level,
+              editor_space_id(model.editor),
+              side,
+              updated_opening(current, via_portal=value.trim().to_string()),
             )
           }),
         )

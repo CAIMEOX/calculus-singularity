@@ -47,7 +47,12 @@ pub fn model_player(model : GameModel) -> Position {
 
 ///|
 pub fn model_player_space(model : GameModel) -> Int {
-  model.snapshot.playerLoc.space
+  snapshot_active_space_id(model.snapshot)
+}
+
+///|
+pub fn model_player_nesting_depth(model : GameModel) -> Int {
+  model.snapshot.playerLoc.viewTrail.length()
 }
 
 ///|
@@ -68,7 +73,7 @@ pub fn model_space(model : GameModel, space_id : Int) -> Space? {
 
 ///|
 pub fn model_space_player(model : GameModel, space_id : Int) -> Position? {
-  if model.snapshot.playerLoc.space == space_id {
+  if model_player_space(model) == space_id {
     Some(model.snapshot.playerLoc.pos)
   } else {
     None
@@ -77,6 +82,16 @@ pub fn model_space_player(model : GameModel, space_id : Int) -> Position? {
 
 ///|
 pub fn model_parent_space(model : GameModel, child_space : Int) -> Int? {
+  if child_space == model_player_space(model) &&
+    model.snapshot.playerLoc.viewTrail.length() > 0 {
+    let portal_id = model.snapshot.playerLoc.viewTrail[model.snapshot.playerLoc.viewTrail.length() -
+      1]
+    match find_portal(model.snapshot.portals, portal_id) {
+      Some(portal) if child_space == portal.childSpace =>
+        return Some(portal.parentSpace)
+      _ => ()
+    }
+  }
   for parent_space in 0..<model.snapshot.spaces.length() {
     for box in model.snapshot.spaces[parent_space].boxes {
       match box.kind {
@@ -86,6 +101,26 @@ pub fn model_parent_space(model : GameModel, child_space : Int) -> Int? {
     }
   }
   None
+}
+
+///|
+pub fn model_player_host_position(model : GameModel) -> Position? {
+  if model.snapshot.playerLoc.viewTrail.length() == 0 {
+    None
+  } else {
+    let portal_id = model.snapshot.playerLoc.viewTrail[model.snapshot.playerLoc.viewTrail.length() -
+      1]
+    match find_portal(model.snapshot.portals, portal_id) {
+      Some(portal) if model_player_space(model) == portal.childSpace =>
+        for box in model.snapshot.spaces[portal.parentSpace].boxes {
+          if box.id == portal.hostBoxId {
+            return Some(box.position)
+          }
+        }
+      _ => ()
+    }
+    None
+  }
 }
 
 ///|
@@ -157,7 +192,7 @@ pub fn model_to_level(model : GameModel, template : Level) -> Level {
     template.name,
     template.description,
     template.rootSpace,
-    model.snapshot.playerLoc,
+    { space: model_player_space(model), pos: model.snapshot.playerLoc.pos },
     spaces,
   )
 }

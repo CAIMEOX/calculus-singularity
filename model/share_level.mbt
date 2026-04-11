@@ -1,42 +1,60 @@
 ///|
-const SHARE_LEVEL_VERSION = 2
+const SHARE_LEVEL_VERSION = 3
 
 ///|
-fn share_optional_int_json(value : Int?) -> Json {
-  match value {
-    Some(number) => Json::number(number.to_double())
-    None => Json::null()
-  }
-}
-
-///|
-fn share_optional_int_from_json(json : Json) -> Int? {
-  match json {
-    Null => None
-    _ => share_int(json)
-  }
+fn no_space_opening() -> SpaceOpening? {
+  None
 }
 
 ///|
 fn share_openings_json(openings : SpaceOpenings) -> Json {
+  let encode = (value : SpaceOpening?) => {
+    match value {
+      Some(opening) =>
+        Json::array([
+          Json::number(opening.offset.to_double()),
+          Json::string(opening.viaPortal),
+        ])
+      None => Json::null()
+    }
+  }
   Json::array([
-    share_optional_int_json(openings.top),
-    share_optional_int_json(openings.right),
-    share_optional_int_json(openings.bottom),
-    share_optional_int_json(openings.left),
+    encode(openings.top),
+    encode(openings.right),
+    encode(openings.bottom),
+    encode(openings.left),
   ])
+}
+
+///|
+fn share_opening_from_json(json : Json) -> SpaceOpening?? {
+  match json {
+    Null => Some(no_space_opening())
+    [offset, String(via_portal)] =>
+      match share_int(offset) {
+        Some(number) if number >= 0 =>
+          Some(Some({ offset: number, viaPortal: via_portal }))
+        _ => None
+      }
+    _ => None
+  }
 }
 
 ///|
 fn share_openings_from_json(json : Json) -> SpaceOpenings? {
   match json {
     [top, right, bottom, left] =>
-      Some({
-        top: share_optional_int_from_json(top),
-        right: share_optional_int_from_json(right),
-        bottom: share_optional_int_from_json(bottom),
-        left: share_optional_int_from_json(left),
-      })
+      match
+        (
+          share_opening_from_json(top),
+          share_opening_from_json(right),
+          share_opening_from_json(bottom),
+          share_opening_from_json(left),
+        ) {
+        (Some(top), Some(right), Some(bottom), Some(left)) =>
+          Some({ top, right, bottom, left })
+        _ => None
+      }
     _ => None
   }
 }

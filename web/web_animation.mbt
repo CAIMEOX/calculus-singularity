@@ -48,7 +48,7 @@ priv struct BoardMotion {
 priv enum SpaceTransitionMode {
   Entering
   Exiting
-} derive(Eq)
+}
 
 ///|
 priv struct SpaceTransition {
@@ -209,6 +209,9 @@ fn motion_piece_is_settled(piece : MotionPiece, target : BoardTarget) -> Bool {
 
 ///|
 const MAX_SPACE_CAMERA_SCALE = 12.0
+
+///|
+const NESTED_SPACE_FOCUS_RATIO = 0.78
 
 ///|
 fn stationary_piece(target : BoardTarget) -> MotionPiece {
@@ -386,10 +389,7 @@ fn advance_merge_effects(
 }
 
 ///|
-fn build_transfer_effect(
-  box : Box,
-  appearing : Bool,
-) -> TransferEffect {
+fn build_transfer_effect(box : Box, appearing : Bool) -> TransferEffect {
   {
     pieceId: box.id,
     kind: box.kind,
@@ -435,12 +435,15 @@ fn detect_transfer_effects(
 }
 
 ///|
-fn advance_transfer_effect(effect : TransferEffect, dt : Double) -> TransferEffect? {
+fn advance_transfer_effect(
+  effect : TransferEffect,
+  dt : Double,
+) -> TransferEffect? {
   let progress = (effect.progress + dt / TRANSFER_DURATION).min(1.0)
   if progress >= 1.0 {
     None
   } else {
-    Some({ ..effect, progress })
+    Some({ ..effect, progress, })
   }
 }
 
@@ -501,7 +504,8 @@ fn same_board_shape(left : GameModel, right : GameModel) -> Bool {
 
 ///|
 fn same_active_space(left : GameModel, right : GameModel) -> Bool {
-  model_player_space(left) == model_player_space(right)
+  model_player_space(left) == model_player_space(right) &&
+  model_player_nesting_depth(left) == model_player_nesting_depth(right)
 }
 
 ///|
@@ -539,21 +543,6 @@ fn should_animate_transition(
 }
 
 ///|
-fn find_host_space_box(game : GameModel, child_space : Int) -> Box? {
-  let boxes = model_boxes(game)
-  match
-    boxes.search_by(box => {
-      match box.kind {
-        SpaceBox(index) => index == child_space
-        _ => false
-      }
-    }) {
-    Some(index) => Some(boxes[index])
-    None => None
-  }
-}
-
-///|
 fn detect_space_transition(
   prev : AppModel,
   next : AppModel,
@@ -567,30 +556,37 @@ fn detect_space_transition(
   guard step_delta(prev, next) <= 1 else { return None }
   let prev_space = model_player_space(prev_display)
   let next_space = model_player_space(next_display)
-  guard prev_space != next_space else { return None }
-  match find_host_space_box(prev_display, next_space) {
-    Some(host_box) =>
-      Some({
-        lastUpdatedMs: 0.0,
-        progress: 0.0,
-        mode: Entering,
-        fromBoard: prev_display,
-        toBoard: next_display,
-        hostPosition: host_box.position,
-      })
-    None =>
-      match find_host_space_box(next_display, prev_space) {
-        Some(host_box) =>
-          Some({
-            lastUpdatedMs: 0.0,
-            progress: 0.0,
-            mode: Exiting,
-            fromBoard: prev_display,
-            toBoard: next_display,
-            hostPosition: host_box.position,
-          })
-        None => None
-      }
+  let prev_depth = model_player_nesting_depth(prev_display)
+  let next_depth = model_player_nesting_depth(next_display)
+  guard prev_space != next_space || prev_depth != next_depth else {
+    return None
+  }
+  if next_depth > prev_depth {
+    match model_player_host_position(next_display) {
+      Some(host_pos) =>
+        Some({
+          lastUpdatedMs: 0.0,
+          progress: 0.0,
+          mode: Entering,
+          fromBoard: prev_display,
+          toBoard: next_display,
+          hostPosition: host_pos,
+        })
+      None => None
+    }
+  } else {
+    match model_player_host_position(prev_display) {
+      Some(host_pos) =>
+        Some({
+          lastUpdatedMs: 0.0,
+          progress: 0.0,
+          mode: Exiting,
+          fromBoard: prev_display,
+          toBoard: next_display,
+          hostPosition: host_pos,
+        })
+      None => None
+    }
   }
 }
 
@@ -810,13 +806,17 @@ fn transfer_ghost_opacity(progress : Double) -> Double {
 }
 
 ///|
-fn transfer_birth_scale_for(motion : BoardMotion?, target_id : String) -> Double {
+fn transfer_birth_scale_for(
+  motion : BoardMotion?,
+  target_id : String,
+) -> Double {
   match motion {
     None => 1.0
     Some(current) =>
-      match current.transfers.search_by(effect => {
-        effect.appearing && effect.pieceId == target_id
-      }) {
+      match
+        current.transfers.search_by(effect => {
+          effect.appearing && effect.pieceId == target_id
+        }) {
         Some(index) => transfer_birth_scale(current.transfers[index].progress)
         None => 1.0
       }

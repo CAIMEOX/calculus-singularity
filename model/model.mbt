@@ -36,11 +36,13 @@ struct Snapshot {
   width : Int
   height : Int
   player : Position
-  playerLoc : LocatedPosition
+  playerLoc : RuntimePosition
   inputHistory : @list.List[Direction]
   boxes : Array[Box]
   targets : FixedArray[Target]
   spaces : Array[SpaceSnapshot]
+  portals : Array[PortalSpec]
+  instances : Array[InstanceNode]
   moveCount : Int
   isSolved : Bool
 } derive(Eq)
@@ -62,11 +64,30 @@ struct SpaceSnapshot {
 } derive(Eq)
 
 ///|
+priv struct PortalSpec {
+  id : String
+  parentSpace : Int
+  hostBoxId : String
+  childSpace : Int
+} derive(Eq)
+
+///|
+priv struct InstanceNode {
+  id : Int
+  space : Int
+  neighbors : Map[String, Int]
+} derive(Eq)
+
+///|
 fn Snapshot::copy(self : Snapshot) -> Snapshot {
   {
     ..self,
     boxes: self.boxes.copy(),
     spaces: self.spaces.map(space => { ..space, boxes: space.boxes.copy() }),
+    instances: self.instances.map(instance => {
+      ..instance,
+      neighbors: instance.neighbors.copy(),
+    }),
   }
 }
 
@@ -81,26 +102,247 @@ fn Position::get_next_pos(pos : Position, dir : Direction) -> Position {
 }
 
 ///|
+priv struct RuntimePosition {
+  instanceId : Int
+  pos : Position
+  viewTrail : Array[String]
+} derive(Eq)
+
+///|
 priv struct LocatedBox {
-  space : Int
+  loc : RuntimePosition
   box : Box
 }
 
 ///|
-priv struct HostRef {
-  parentSpace : Int
-  hostBox : Box
-}
-
-///|
 priv enum ScanResult {
-  Empty(LocatedPosition, Array[LocatedBox])
+  Empty(RuntimePosition, Array[LocatedBox])
   Blocked(Array[LocatedBox])
 }
 
 ///|
+fn runtime_position_with_path(
+  instance_id : Int,
+  pos : Position,
+  view_trail : Array[String],
+) -> RuntimePosition {
+  { instanceId: instance_id, pos, viewTrail: view_trail }
+}
+
+///|
+fn view_trail_push(
+  view_trail : Array[String],
+  portal_id : String,
+) -> Array[String] {
+  let next = view_trail.copy()
+  next.push(portal_id)
+  next
+}
+
+///|
+fn view_trail_pop(view_trail : Array[String]) -> Array[String] {
+  if view_trail.length() == 0 {
+    []
+  } else {
+    let next = []
+    for index in 0..<(view_trail.length() - 1) {
+      next.push(view_trail[index])
+    }
+    next
+  }
+}
+
+///|
+fn view_trail_after_exit(
+  view_trail : Array[String],
+  portal_id : String,
+) -> Array[String] {
+  if view_trail.length() > 0 && view_trail[view_trail.length() - 1] == portal_id {
+    view_trail_pop(view_trail)
+  } else {
+    view_trail_push(view_trail, portal_id)
+  }
+}
+
+///|
+fn find_space_path(
+  spaces : Array[Space],
+  current_space : Int,
+  target_space : Int,
+  visited : Map[Int, Bool],
+) -> Array[String]? {
+  if current_space == target_space {
+    return Some([])
+  }
+  let next_visited = visited.copy()
+  next_visited[current_space] = true
+  for box in spaces[current_space].boxes {
+    match box.kind {
+      SpaceBox(child_space) =>
+        if next_visited.get(child_space) is None {
+          match
+            find_space_path(spaces, child_space, target_space, next_visited) {
+            Some(path) => {
+              let next = [portal_id(current_space, box.id)]
+              for portal in path {
+                next.push(portal)
+              }
+              return Some(next)
+            }
+            None => ()
+          }
+        }
+      _ => ()
+    }
+  }
+  None
+}
+
+///|
+fn portal_id(parent_space : Int, host_box_id : String) -> String {
+  "\{parent_space}:\{host_box_id}"
+}
+
+///|
+fn level_portals(level : Level) -> Array[PortalSpec] {
+  let portals : Array[PortalSpec] = []
+  for parent_space in 0..<level.spaces.length() {
+    for box in level.spaces[parent_space].boxes {
+      match box.kind {
+        SpaceBox(child_space) =>
+          portals.push({
+            id: portal_id(parent_space, box.id),
+            parentSpace: parent_space,
+            hostBoxId: box.id,
+            childSpace: child_space,
+          })
+        _ => ()
+      }
+    }
+  }
+  portals
+}
+
+///|
+fn find_portal(portals : Array[PortalSpec], portal_id : String) -> PortalSpec? {
+  for portal in portals {
+    if portal.id == portal_id {
+      return Some(portal)
+    }
+  }
+  None
+}
+
+///|
+fn initial_runtime_state(
+  level : Level,
+) -> (Array[PortalSpec], Array[InstanceNode], RuntimePosition) {
+  let portals = level_portals(level)
+  let path = match
+    find_space_path(level.spaces, level.rootSpace, level.playerStartLoc.space, {}) {
+    Some(path) => path
+    None => []
+  }
+  let instances : Array[InstanceNode] = [
+    { id: 0, space: level.rootSpace, neighbors: {} },
+  ]
+  let mut current_instance = 0
+  let view_trail : Array[String] = []
+  for portal_id in path {
+    match find_portal(portals, portal_id) {
+      Some(portal) => {
+        let next_instance = instances.length()
+        let current = instances[current_instance]
+        let current_neighbors = current.neighbors.copy()
+        current_neighbors[portal_id] = next_instance
+        let child_neighbors : Map[String, Int] = {}
+        child_neighbors[portal_id] = current_instance
+        instances.set(current_instance, {
+          ..current,
+          neighbors: current_neighbors,
+        })
+        instances.push({
+          id: next_instance,
+          space: portal.childSpace,
+          neighbors: child_neighbors,
+        })
+        current_instance = next_instance
+        view_trail.push(portal_id)
+      }
+      None => ()
+    }
+  }
+  (
+    portals,
+    instances,
+    runtime_position_with_path(
+      current_instance,
+      level.playerStartLoc.pos,
+      view_trail,
+    ),
+  )
+}
+
+///|
+fn snapshot_instance(snapshot : Snapshot, instance_id : Int) -> InstanceNode {
+  snapshot.instances[instance_id]
+}
+
+///|
+fn snapshot_instance_space_id(snapshot : Snapshot, instance_id : Int) -> Int {
+  snapshot_instance(snapshot, instance_id).space
+}
+
+///|
+fn ensure_neighbor_instance(
+  snapshot : Snapshot,
+  instance_id : Int,
+  portal_id : String,
+) -> (Snapshot, Int)? {
+  let instance = snapshot_instance(snapshot, instance_id)
+  match instance.neighbors.get(portal_id) {
+    Some(neighbor) => Some((snapshot, neighbor))
+    None =>
+      match find_portal(snapshot.portals, portal_id) {
+        Some(portal) => {
+          let next_space = if instance.space == portal.parentSpace {
+            portal.childSpace
+          } else if instance.space == portal.childSpace {
+            portal.parentSpace
+          } else {
+            return None
+          }
+          let next_instance = snapshot.instances.length()
+          let instances = snapshot.instances.map(node => {
+            ..node,
+            neighbors: node.neighbors.copy(),
+          })
+          let updated_neighbors = instances[instance_id].neighbors.copy()
+          updated_neighbors[portal_id] = next_instance
+          let next_neighbors : Map[String, Int] = {}
+          next_neighbors[portal_id] = instance_id
+          instances.set(instance_id, {
+            ..instances[instance_id],
+            neighbors: updated_neighbors,
+          })
+          instances.push({
+            id: next_instance,
+            space: next_space,
+            neighbors: next_neighbors,
+          })
+          Some(({ ..snapshot, instances, }, next_instance))
+        }
+        None => None
+      }
+  }
+}
+
+///|
 fn snapshot_active_space_id(snapshot : Snapshot) -> Int {
-  let player_space = snapshot.playerLoc.space
+  let player_space = snapshot_instance_space_id(
+    snapshot,
+    snapshot.playerLoc.instanceId,
+  )
   if player_space >= 0 && player_space < snapshot.spaces.length() {
     player_space
   } else {
@@ -173,14 +415,14 @@ fn snapshot_get_box(
 }
 
 ///|
-fn find_host_ref(snapshot : Snapshot, child_space : Int) -> HostRef? {
-  for parent_space in 0..<snapshot.spaces.length() {
-    for box in snapshot.spaces[parent_space].boxes {
-      match box.kind {
-        SpaceBox(index) if index == child_space =>
-          return Some({ parentSpace: parent_space, hostBox: box })
-        _ => ()
-      }
+fn find_box_in_space_by_id(
+  snapshot : Snapshot,
+  space_id : Int,
+  box_id : String,
+) -> Box? {
+  for box in snapshot.spaces[space_id].boxes {
+    if box.id == box_id {
+      return Some(box)
     }
   }
   None
@@ -196,22 +438,26 @@ fn entry_position_for_space(
   match dir {
     Up =>
       match space.openings.bottom {
-        Some(x) if x >= 0 && x < space.width => Some({ x, y: space.height - 1 })
+        Some(opening) if opening.offset >= 0 && opening.offset < space.width =>
+          Some({ x: opening.offset, y: space.height - 1 })
         _ => None
       }
     Down =>
       match space.openings.top {
-        Some(x) if x >= 0 && x < space.width => Some({ x, y: 0 })
+        Some(opening) if opening.offset >= 0 && opening.offset < space.width =>
+          Some({ x: opening.offset, y: 0 })
         _ => None
       }
     Left =>
       match space.openings.right {
-        Some(y) if y >= 0 && y < space.height => Some({ x: space.width - 1, y })
+        Some(opening) if opening.offset >= 0 && opening.offset < space.height =>
+          Some({ x: space.width - 1, y: opening.offset })
         _ => None
       }
     Right =>
       match space.openings.left {
-        Some(y) if y >= 0 && y < space.height => Some({ x: 0, y })
+        Some(opening) if opening.offset >= 0 && opening.offset < space.height =>
+          Some({ x: 0, y: opening.offset })
         _ => None
       }
   }
@@ -220,59 +466,113 @@ fn entry_position_for_space(
 ///|
 fn exit_target_location(
   snapshot : Snapshot,
-  from : LocatedPosition,
+  from : RuntimePosition,
   dir : Direction,
-) -> LocatedPosition? {
-  let space = snapshot_space(snapshot, from.space)
-  let can_exit = match dir {
+) -> (Snapshot, RuntimePosition?) {
+  let space_id = snapshot_instance_space_id(snapshot, from.instanceId)
+  let space = snapshot_space(snapshot, space_id)
+  let opening = match dir {
     Up =>
-      from.pos.y == 0 &&
-      (match space.openings.top {
-        Some(x) => x == from.pos.x
-        None => false
-      })
-    Down =>
-      from.pos.y == space.height - 1 &&
-      (match space.openings.bottom {
-        Some(x) => x == from.pos.x
-        None => false
-      })
-    Left =>
-      from.pos.x == 0 &&
-      (match space.openings.left {
-        Some(y) => y == from.pos.y
-        None => false
-      })
-    Right =>
-      from.pos.x == space.width - 1 &&
-      (match space.openings.right {
-        Some(y) => y == from.pos.y
-        None => false
-      })
-  }
-  guard can_exit else { return None }
-  match find_host_ref(snapshot, from.space) {
-    Some(host) => {
-      let target = host.hostBox.position.get_next_pos(dir)
-      if snapshot_space_in_bounds(snapshot, host.parentSpace, target) {
-        Some({ space: host.parentSpace, pos: target })
-      } else {
-        None
+      match space.openings.top {
+        Some(value) if from.pos.y == 0 && value.offset == from.pos.x =>
+          Some(value)
+        _ => None
       }
-    }
-    None => None
+    Down =>
+      match space.openings.bottom {
+        Some(value) if from.pos.y == space.height - 1 &&
+          value.offset == from.pos.x => Some(value)
+        _ => None
+      }
+    Left =>
+      match space.openings.left {
+        Some(value) if from.pos.x == 0 && value.offset == from.pos.y =>
+          Some(value)
+        _ => None
+      }
+    Right =>
+      match space.openings.right {
+        Some(value) if from.pos.x == space.width - 1 &&
+          value.offset == from.pos.y => Some(value)
+        _ => None
+      }
+  }
+  guard opening is Some(target_opening) else { return (snapshot, None) }
+  match
+    ensure_neighbor_instance(
+      snapshot,
+      from.instanceId,
+      target_opening.viaPortal,
+    ) {
+    Some((next_snapshot, target_instance)) =>
+      match find_portal(next_snapshot.portals, target_opening.viaPortal) {
+        Some(portal) => {
+          let target_space = snapshot_instance_space_id(
+            next_snapshot, target_instance,
+          )
+          if target_space == portal.parentSpace {
+            match
+              find_box_in_space_by_id(
+                next_snapshot,
+                portal.parentSpace,
+                portal.hostBoxId,
+              ) {
+              Some(host_box) => {
+                let target = host_box.position.get_next_pos(dir)
+                if snapshot_space_in_bounds(next_snapshot, target_space, target) {
+                  (
+                    next_snapshot,
+                    Some(
+                      runtime_position_with_path(
+                        target_instance,
+                        target,
+                        view_trail_after_exit(
+                          from.viewTrail,
+                          target_opening.viaPortal,
+                        ),
+                      ),
+                    ),
+                  )
+                } else {
+                  (next_snapshot, None)
+                }
+              }
+              None => (next_snapshot, None)
+            }
+          } else if target_space == portal.childSpace {
+            (
+              next_snapshot,
+              entry_position_for_space(next_snapshot, target_space, dir).map(pos => {
+                runtime_position_with_path(
+                  target_instance,
+                  pos,
+                  view_trail_after_exit(
+                    from.viewTrail,
+                    target_opening.viaPortal,
+                  ),
+                )
+              }),
+            )
+          } else {
+            (next_snapshot, None)
+          }
+        }
+        None => (next_snapshot, None)
+      }
+    None => (snapshot, None)
   }
 }
 
 ///|
 fn next_step_location(
   snapshot : Snapshot,
-  from : LocatedPosition,
+  from : RuntimePosition,
   dir : Direction,
-) -> LocatedPosition? {
+) -> (Snapshot, RuntimePosition?) {
+  let space_id = snapshot_instance_space_id(snapshot, from.instanceId)
   let next_pos = from.pos.get_next_pos(dir)
-  if snapshot_space_in_bounds(snapshot, from.space, next_pos) {
-    Some({ space: from.space, pos: next_pos })
+  if snapshot_space_in_bounds(snapshot, space_id, next_pos) {
+    (snapshot, Some({ ..from, pos: next_pos }))
   } else {
     exit_target_location(snapshot, from, dir)
   }
@@ -281,44 +581,46 @@ fn next_step_location(
 ///|
 fn scan_target(
   snapshot : Snapshot,
-  target_loc : LocatedPosition?,
+  target_loc : RuntimePosition?,
   dir : Direction,
   visited : Map[String, Bool],
-) -> ScanResult {
-  guard target_loc is Some(cursor) else { return Blocked([]) }
+) -> (Snapshot, ScanResult) {
+  guard target_loc is Some(cursor) else { return (snapshot, Blocked([])) }
   let next_visited = visited.copy()
-  let key = "\{cursor.space}:\{cursor.pos.x}:\{cursor.pos.y}"
+  let space_id = snapshot_instance_space_id(snapshot, cursor.instanceId)
+  let key = "\{cursor.instanceId}:\{cursor.pos.x}:\{cursor.pos.y}"
   if next_visited.get(key) is Some(_) {
-    Blocked([])
+    (snapshot, Blocked([]))
   } else {
     next_visited[key] = true
-    let lookup = snapshot_space_box_lookup(snapshot, cursor.space)
-    match snapshot_get_box(snapshot, cursor.space, lookup, cursor.pos) {
-      Some({ kind: Wall, .. }) => Blocked([])
-      Some(box) =>
-        match
-          scan_target(
-            snapshot,
-            next_step_location(snapshot, cursor, dir),
-            dir,
-            next_visited,
-          ) {
+    let lookup = snapshot_space_box_lookup(snapshot, space_id)
+    match snapshot_get_box(snapshot, space_id, lookup, cursor.pos) {
+      Some({ kind: Wall, .. }) => (snapshot, Blocked([]))
+      Some(box) => {
+        let (next_snapshot, next_loc) = next_step_location(
+          snapshot, cursor, dir,
+        )
+        let (scanned_snapshot, next_result) = scan_target(
+          next_snapshot, next_loc, dir, next_visited,
+        )
+        match next_result {
           Empty(empty_loc, chain) => {
-            let next_chain : Array[LocatedBox] = [{ space: cursor.space, box }]
+            let next_chain : Array[LocatedBox] = [{ loc: cursor, box }]
             for item in chain {
               next_chain.push(item)
             }
-            Empty(empty_loc, next_chain)
+            (scanned_snapshot, Empty(empty_loc, next_chain))
           }
           Blocked(chain) => {
-            let next_chain : Array[LocatedBox] = [{ space: cursor.space, box }]
+            let next_chain : Array[LocatedBox] = [{ loc: cursor, box }]
             for item in chain {
               next_chain.push(item)
             }
-            Blocked(next_chain)
+            (scanned_snapshot, Blocked(next_chain))
           }
         }
-      None => Empty(cursor, [])
+      }
+      None => (snapshot, Empty(cursor, []))
     }
   }
 }
@@ -326,27 +628,46 @@ fn scan_target(
 ///|
 fn scan_forward(
   snapshot : Snapshot,
-  start : LocatedPosition,
+  start : RuntimePosition,
   dir : Direction,
-) -> ScanResult {
-  scan_target(snapshot, next_step_location(snapshot, start, dir), dir, {})
+) -> (Snapshot, ScanResult) {
+  let (next_snapshot, next_loc) = next_step_location(snapshot, start, dir)
+  scan_target(next_snapshot, next_loc, dir, {})
 }
 
 ///|
 fn scan_into_space(
   snapshot : Snapshot,
+  portal_loc : RuntimePosition,
+  host_box_id : String,
   child_space : Int,
   dir : Direction,
-) -> ScanResult {
-  scan_target(
-    snapshot,
-    entry_position_for_space(snapshot, child_space, dir).map(pos => {
-      space: child_space,
-      pos,
-    }),
-    dir,
-    {},
+) -> (Snapshot, ScanResult) {
+  let portal_id = portal_id(
+    snapshot_instance_space_id(snapshot, portal_loc.instanceId),
+    host_box_id,
   )
+  match ensure_neighbor_instance(snapshot, portal_loc.instanceId, portal_id) {
+    Some((next_snapshot, target_instance)) =>
+      if snapshot_instance_space_id(next_snapshot, target_instance) ==
+        child_space {
+        scan_target(
+          next_snapshot,
+          entry_position_for_space(next_snapshot, child_space, dir).map(pos => {
+            runtime_position_with_path(
+              target_instance,
+              pos,
+              view_trail_push(portal_loc.viewTrail, portal_id),
+            )
+          }),
+          dir,
+          {},
+        )
+      } else {
+        (next_snapshot, Blocked([]))
+      }
+    None => (snapshot, Blocked([]))
+  }
 }
 
 ///|
@@ -383,6 +704,7 @@ pub fn compose_entities(
 
 ///|
 pub fn reset_level(level : Level) -> GameModel {
+  let (portals, instances, player_loc) = initial_runtime_state(level)
   let spaces : Array[SpaceSnapshot] = level.spaces.map(space => {
     width: space.width,
     height: space.height,
@@ -396,10 +718,12 @@ pub fn reset_level(level : Level) -> GameModel {
     width: 0,
     height: 0,
     player: level.playerStartLoc.pos,
-    playerLoc: level.playerStartLoc,
+    playerLoc: player_loc,
     boxes: [],
     targets: FixedArray::from_array([]),
     spaces,
+    portals,
+    instances,
     moveCount: 0,
     isSolved: false,
     inputHistory: empty(),
@@ -472,13 +796,13 @@ fn GameModel::check_win_condition(model : GameModel) -> GameModel {
 fn snapshot_move_box_chain(
   snapshot : Snapshot,
   chain : Array[LocatedBox],
-  empty_loc : LocatedPosition,
+  empty_loc : RuntimePosition,
 ) -> Snapshot {
   let moved = snapshot_move_chain_only(snapshot, chain, empty_loc)
   let player_loc = if chain.length() == 0 {
     empty_loc
   } else {
-    { space: chain[0].space, pos: chain[0].box.position }
+    { ..chain[0].loc, pos: chain[0].box.position }
   }
   snapshot_sync_active_space({ ..moved, playerLoc: player_loc })
 }
@@ -487,7 +811,7 @@ fn snapshot_move_box_chain(
 fn snapshot_move_chain_only(
   snapshot : Snapshot,
   chain : Array[LocatedBox],
-  empty_loc : LocatedPosition,
+  empty_loc : RuntimePosition,
 ) -> Snapshot {
   guard chain.length() > 0 else { return snapshot }
   let spaces = snapshot.spaces.map(space => {
@@ -498,19 +822,27 @@ fn snapshot_move_chain_only(
   while index >= 0 {
     let current = chain[index]
     let destination = if index + 1 < chain.length() {
-      { space: chain[index + 1].space, pos: chain[index + 1].box.position }
+      { ..chain[index + 1].loc, pos: chain[index + 1].box.position }
     } else {
       empty_loc
     }
-    spaces.set(current.space, {
-      ..spaces[current.space],
-      boxes: spaces[current.space].boxes.filter(box => box.id != current.box.id),
+    let current_space = snapshot_instance_space_id(
+      snapshot,
+      current.loc.instanceId,
+    )
+    let destination_space = snapshot_instance_space_id(
+      snapshot,
+      destination.instanceId,
+    )
+    spaces.set(current_space, {
+      ..spaces[current_space],
+      boxes: spaces[current_space].boxes.filter(box => box.id != current.box.id),
     })
     let moved_box = { ..current.box, position: destination.pos }
-    let destination_boxes = spaces[destination.space].boxes.copy()
+    let destination_boxes = spaces[destination_space].boxes.copy()
     destination_boxes.push(moved_box)
-    spaces.set(destination.space, {
-      ..spaces[destination.space],
+    spaces.set(destination_space, {
+      ..spaces[destination_space],
       boxes: destination_boxes,
     })
     index -= 1
@@ -527,9 +859,10 @@ fn snapshot_remove_located_box(
     ..space,
     boxes: space.boxes.copy(),
   })
-  spaces.set(target.space, {
-    ..spaces[target.space],
-    boxes: spaces[target.space].boxes.filter(box => box.id != target.box.id),
+  let target_space = snapshot_instance_space_id(snapshot, target.loc.instanceId)
+  spaces.set(target_space, {
+    ..spaces[target_space],
+    boxes: spaces[target_space].boxes.filter(box => box.id != target.box.id),
   })
   { ..snapshot, spaces, }
 }
@@ -537,13 +870,14 @@ fn snapshot_remove_located_box(
 ///|
 fn snapshot_insert_box(
   snapshot : Snapshot,
-  space_id : Int,
+  instance_id : Int,
   box : Box,
 ) -> Snapshot {
   let spaces = snapshot.spaces.map(space => {
     ..space,
     boxes: space.boxes.copy(),
   })
+  let space_id = snapshot_instance_space_id(snapshot, instance_id)
   let boxes = spaces[space_id].boxes.copy()
   boxes.push(box)
   spaces.set(space_id, { ..spaces[space_id], boxes, })
@@ -553,7 +887,7 @@ fn snapshot_insert_box(
 ///|
 fn snapshot_with_player(
   snapshot : Snapshot,
-  player_loc : LocatedPosition,
+  player_loc : RuntimePosition,
 ) -> Snapshot {
   snapshot_sync_active_space({ ..snapshot, playerLoc: player_loc })
 }
@@ -561,39 +895,47 @@ fn snapshot_with_player(
 ///|
 fn entry_actor_location(
   chain : Array[LocatedBox],
-  empty_loc : LocatedPosition,
-) -> LocatedPosition {
+  empty_loc : RuntimePosition,
+) -> RuntimePosition {
   if chain.length() == 0 {
     empty_loc
   } else {
-    { space: chain[0].space, pos: chain[0].box.position }
+    { ..chain[0].loc, pos: chain[0].box.position }
   }
 }
 
 ///|
 fn player_location_after_prefix(
   prefix : Array[LocatedBox],
-  fallback : LocatedPosition,
-) -> LocatedPosition {
+  fallback : RuntimePosition,
+) -> RuntimePosition {
   if prefix.length() == 0 {
     fallback
   } else {
-    { space: prefix[0].space, pos: prefix[0].box.position }
+    { ..prefix[0].loc, pos: prefix[0].box.position }
   }
 }
 
 ///|
 fn snapshot_enter_space_as_player(
   snapshot : Snapshot,
-  child_space : Int,
+  portal : LocatedBox,
   dir : Direction,
 ) -> Snapshot? {
-  match scan_into_space(snapshot, child_space, dir) {
-    Empty(empty_loc, chain) => {
-      let next = snapshot_move_chain_only(snapshot, chain, empty_loc)
+  let child_space = match portal.box.kind {
+    SpaceBox(index) => index
+    _ => return None
+  }
+  match scan_into_space(snapshot, portal.loc, portal.box.id, child_space, dir) {
+    (next_snapshot, Empty(empty_loc, chain)) => {
+      let next = snapshot_move_chain_only(
+        { ..snapshot, instances: next_snapshot.instances },
+        chain,
+        empty_loc,
+      )
       Some(snapshot_with_player(next, entry_actor_location(chain, empty_loc)))
     }
-    Blocked(_) => None
+    (_, Blocked(_)) => None
   }
 }
 
@@ -602,20 +944,26 @@ fn snapshot_enter_space_with_box(
   snapshot : Snapshot,
   prefix : Array[LocatedBox],
   carried : LocatedBox,
-  child_space : Int,
+  portal : LocatedBox,
   dir : Direction,
 ) -> Snapshot? {
-  let parent_fallback = { space: carried.space, pos: carried.box.position }
-  match scan_into_space(snapshot, child_space, dir) {
-    Empty(empty_loc, child_chain) => {
+  let child_space = match portal.box.kind {
+    SpaceBox(index) => index
+    _ => return None
+  }
+  let parent_fallback = { ..carried.loc, pos: carried.box.position }
+  match scan_into_space(snapshot, portal.loc, portal.box.id, child_space, dir) {
+    (next_snapshot, Empty(empty_loc, child_chain)) => {
       let entry_loc = entry_actor_location(child_chain, empty_loc)
       let moved_child = snapshot_move_chain_only(
-        snapshot, child_chain, empty_loc,
+        { ..snapshot, instances: next_snapshot.instances },
+        child_chain,
+        empty_loc,
       )
       let removed_carried = snapshot_remove_located_box(moved_child, carried)
       let inserted_carried = snapshot_insert_box(
         removed_carried,
-        entry_loc.space,
+        entry_loc.instanceId,
         { ..carried.box, position: entry_loc.pos },
       )
       let shifted_prefix = snapshot_move_chain_only(
@@ -628,7 +976,7 @@ fn snapshot_enter_space_with_box(
         ),
       )
     }
-    Blocked(child_chain) => {
+    (_, Blocked(child_chain)) => {
       guard child_chain.length() > 0 else { return None }
       match compose_entities(carried.box.kind, child_chain[0].box.kind) {
         None => None
@@ -645,7 +993,7 @@ fn snapshot_enter_space_with_box(
           }
           let merged_snapshot = snapshot_insert_box(
             removed_child,
-            child_chain[0].space,
+            child_chain[0].loc.instanceId,
             merged_box,
           )
           let shifted_prefix = snapshot_move_chain_only(
@@ -679,7 +1027,7 @@ fn snapshot_try_enter_blocked_space(
     return None
   }
   if chain.length() == 1 {
-    snapshot_enter_space_as_player(snapshot, child_space, dir)
+    snapshot_enter_space_as_player(snapshot, portal, dir)
   } else {
     let prefix : Array[LocatedBox] = []
     for index in 0..<(chain.length() - 2) {
@@ -689,7 +1037,7 @@ fn snapshot_try_enter_blocked_space(
       snapshot,
       prefix,
       chain[chain.length() - 2],
-      child_space,
+      portal,
       dir,
     )
   }
@@ -716,29 +1064,34 @@ fn snapshot_squish_chain(
         ..space,
         boxes: space.boxes.copy(),
       })
-      spaces.set(pusher_box.space, {
-        ..spaces[pusher_box.space],
-        boxes: spaces[pusher_box.space].boxes.filter(box => {
+      let pusher_space = snapshot_instance_space_id(
+        snapshot,
+        pusher_box.loc.instanceId,
+      )
+      let pushee_space = snapshot_instance_space_id(
+        snapshot,
+        pushee_box.loc.instanceId,
+      )
+      spaces.set(pusher_space, {
+        ..spaces[pusher_space],
+        boxes: spaces[pusher_space].boxes.filter(box => {
           box.id != pusher_box.box.id
         }),
       })
-      spaces.set(pushee_box.space, {
-        ..spaces[pushee_box.space],
-        boxes: spaces[pushee_box.space].boxes.filter(box => {
+      spaces.set(pushee_space, {
+        ..spaces[pushee_space],
+        boxes: spaces[pushee_space].boxes.filter(box => {
           box.id != pushee_box.box.id
         }),
       })
-      let merged_boxes = spaces[pushee_box.space].boxes.copy()
+      let merged_boxes = spaces[pushee_space].boxes.copy()
       merged_boxes.push(merged_box)
-      spaces.set(pushee_box.space, {
-        ..spaces[pushee_box.space],
-        boxes: merged_boxes,
-      })
+      spaces.set(pushee_space, { ..spaces[pushee_space], boxes: merged_boxes })
       Some(
         snapshot_sync_active_space({
           ..snapshot,
           spaces,
-          playerLoc: { space: pusher_box.space, pos: pusher_box.box.position },
+          playerLoc: { ..pusher_box.loc, pos: pusher_box.box.position },
         }),
       )
     }
@@ -767,18 +1120,18 @@ pub fn update_model(model : GameModel, dir : Direction) -> GameModel {
   let snapshot = model.snapshot
   let start = snapshot.playerLoc
   match scan_forward(snapshot, start, dir) {
-    Empty(empty_loc, chain) =>
+    (scanned_snapshot, Empty(empty_loc, chain)) =>
       commit_player_move(
         model,
-        snapshot_move_box_chain(snapshot, chain, empty_loc),
+        snapshot_move_box_chain(scanned_snapshot, chain, empty_loc),
         dir,
       ).check_win_condition()
-    Blocked(chain) =>
-      match snapshot_try_enter_blocked_space(snapshot, chain, dir) {
+    (scanned_snapshot, Blocked(chain)) =>
+      match snapshot_try_enter_blocked_space(scanned_snapshot, chain, dir) {
         Some(next_snapshot) =>
           commit_player_move(model, next_snapshot, dir).check_win_condition()
         None =>
-          match snapshot_squish_chain(snapshot, chain) {
+          match snapshot_squish_chain(scanned_snapshot, chain) {
             Some(next_snapshot) =>
               commit_player_move(model, next_snapshot, dir).check_win_condition()
             None => model
