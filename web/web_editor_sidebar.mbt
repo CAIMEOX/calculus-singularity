@@ -22,7 +22,7 @@ fn editor_tool_symbol(tool : Tool) -> String {
 
 ///|
 fn editor_tool_button(
-  dispatch : @rabbita.Dispatch[AppMsg],
+  dispatch : @rabbita.Emit[AppMsg],
   tool : Tool,
   current : Tool,
 ) -> @html.Html {
@@ -41,7 +41,7 @@ fn editor_tool_button(
 
 ///|
 fn editor_grid_button(
-  dispatch : @rabbita.Dispatch[AppMsg],
+  dispatch : @rabbita.Emit[AppMsg],
   msg : AppMsg,
   label : String,
 ) -> @html.Html {
@@ -99,7 +99,7 @@ fn editor_builder_value(builder : EditorBuilder) -> String {
 
 ///|
 fn editor_builder_button(
-  dispatch : @rabbita.Dispatch[AppMsg],
+  dispatch : @rabbita.Emit[AppMsg],
   editor : EditorModel,
   builder : EditorBuilder,
 ) -> @html.Html {
@@ -132,7 +132,7 @@ fn editor_piece_role(tool : Tool) -> String {
 ///|
 fn editor_sidebar(
   model : AppModel,
-  dispatch : @rabbita.Dispatch[AppMsg],
+  dispatch : @rabbita.Emit[AppMsg],
 ) -> @html.Html {
   let editor = model.editor
   let piece_error = editor_piece_error(editor)
@@ -188,7 +188,6 @@ fn editor_sidebar(
             value=editor.atomName,
             maxlength=2,
             on_input=dispatch.map(value => EditorSetAtomName(value)),
-            empty_children,
           ),
         ])
       } else if builder_supports_space_input(editor.builder) {
@@ -201,7 +200,6 @@ fn editor_sidebar(
             class="w-full border border-stone-300/70 bg-white/70 px-3 py-2 text-center text-sm font-semibold text-stone-900 outline-none transition focus:border-stone-900 dark:border-stone-700 dark:bg-stone-900/60 dark:text-stone-100 dark:focus:border-stone-100",
             value=editor.spaceIndexText,
             on_input=dispatch.map(value => EditorSetSpaceIndex(value)),
-            empty_children,
           ),
           match piece_error {
             Some(message) =>
@@ -224,7 +222,6 @@ fn editor_sidebar(
             value=editor.formulaText,
             placeholder=default_formula_text(editor.builder),
             on_input=dispatch.map(value => EditorSetFormulaText(value)),
-            empty_children,
           ),
           match piece_error {
             Some(message) =>

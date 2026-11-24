@@ -1,13 +1,13 @@
 ///|
 fn transition_board_view(
-  dispatch : @rabbita.Dispatch[AppMsg],
+  dispatch : @rabbita.Emit[AppMsg],
   game : GameModel,
   fit : BoardFit,
-  opacity? : Double = 1.0,
-  transform? : String? = None,
-  motion? : BoardMotion? = None,
-  frameless? : Bool = false,
-  show_player? : Bool = true,
+  opacity~ : Double = 1.0,
+  transform~ : String? = None,
+  motion~ : BoardMotion? = None,
+  frameless~ : Bool = false,
+  show_player~ : Bool = true,
 ) -> @html.Html {
   let styles = ["opacity: \{opacity};"]
   match transform {
@@ -36,7 +36,7 @@ fn transition_board_view(
 
 ///|
 fn nested_scene_view(
-  dispatch : @rabbita.Dispatch[AppMsg],
+  dispatch : @rabbita.Emit[AppMsg],
   plan : NestedScenePlan,
 ) -> @html.Html {
   @html.div(
@@ -74,7 +74,7 @@ fn nested_scene_view(
 
 ///|
 fn play_board_scene_view(
-  dispatch : @rabbita.Dispatch[AppMsg],
+  dispatch : @rabbita.Emit[AppMsg],
   model : AppModel,
   play : PlayViewData,
 ) -> @html.Html {

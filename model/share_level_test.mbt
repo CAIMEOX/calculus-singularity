@@ -12,12 +12,12 @@ fn strip_level_ids(level : Level) -> Level {
   {
     ..level,
     id: 0,
-    boxes: level.boxes.map(box => { ..box, id: "" }),
-    targets: level.targets.map(target => { ..target, id: "" }),
+    boxes: level.boxes.map(box => { ..box, id: "", }),
+    targets: level.targets.map(target => { ..target, id: "", }),
     spaces: level.spaces.map(space => {
       ..space,
-      boxes: space.boxes.map(box => { ..box, id: "" }),
-      targets: space.targets.map(target => { ..target, id: "" }),
+      boxes: space.boxes.map(box => { ..box, id: "", }),
+      targets: space.targets.map(target => { ..target, id: "", }),
     }),
   }
 }
@@ -29,7 +29,7 @@ test "shared level codec round-trips a compact draft" {
     "Share Me",
     "Compact URL",
     0,
-    { space: 0, pos: { x: 1, y: 2 } },
+    { space: 0, pos: { x: 1, y: 2, }, },
     [
       {
         width: 6,
@@ -41,12 +41,12 @@ test "shared level codec round-trips a compact draft" {
           left: None,
         },
         boxes: [
-          { id: "a", position: { x: 0, y: 0 }, kind: Wall },
-          { id: "b", position: { x: 2, y: 1 }, kind: Token(Pi1) },
-          { id: "s", position: { x: 1, y: 3 }, kind: SpaceBox(1) },
+          { id: "a", position: { x: 0, y: 0, }, kind: Wall, },
+          { id: "b", position: { x: 2, y: 1, }, kind: Token(Pi1), },
+          { id: "s", position: { x: 1, y: 3, }, kind: SpaceBox(1), },
           {
             id: "c",
-            position: { x: 4, y: 3 },
+            position: { x: 4, y: 3, },
             kind: Term(
               Implication(
                 Atom("A"),
@@ -58,10 +58,10 @@ test "shared level codec round-trips a compact draft" {
         targets: [
           {
             id: "t0",
-            position: { x: 5, y: 4 },
+            position: { x: 5, y: 4, },
             requiredKind: Some(Term(Or(And(Atom("A"), Atom("B")), Atom("C")))),
           },
-          { id: "t1", position: { x: 3, y: 0 }, requiredKind: None },
+          { id: "t1", position: { x: 3, y: 0, }, requiredKind: None, },
         ],
       },
       {
@@ -73,9 +73,9 @@ test "shared level codec round-trips a compact draft" {
           bottom: None,
           left: Some(opening(2, "0:s")),
         },
-        boxes: [{ id: "inner", position: { x: 1, y: 1 }, kind: Token(Pi2) }],
+        boxes: [{ id: "inner", position: { x: 1, y: 1, }, kind: Token(Pi2), }],
         targets: [
-          { id: "inner_target", position: { x: 2, y: 2 }, requiredKind: None },
+          { id: "inner_target", position: { x: 2, y: 2, }, requiredKind: None, },
         ],
       },
     ],

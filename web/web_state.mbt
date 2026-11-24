@@ -56,11 +56,12 @@ using @model {
 }
 
 ///|
+#derive(Eq)
 priv enum AppViewMode {
   Menu
   Play
   Edit
-} derive(Eq)
+}
 
 ///|
 priv enum NoticeTone {
@@ -70,12 +71,13 @@ priv enum NoticeTone {
 
 ///|
 priv struct Notice {
-  id : Int
+  id : Int32
   tone : NoticeTone
   text : String
 }
 
 ///|
+#derive(Eq)
 priv enum EditorBuilder {
   AtomBuilder
   Pi1Builder
@@ -85,18 +87,24 @@ priv enum EditorBuilder {
   OrBuilder
   ImplBuilder
   NegBuilder
-} derive(Eq)
+}
 
 ///|
 priv struct EditorModel {
   level : Level
   history : @list.List[Level]
-  activeSpace : Int
+  activeSpace : Int32
   tool : Tool
   builder : EditorBuilder
   atomName : String
   spaceIndexText : String
   formulaText : String
+}
+
+///|
+priv struct ViewportSize {
+  width : Int32
+  height : Int32
 }
 
 ///|
@@ -111,50 +119,57 @@ priv struct AppModel {
   shareCode : String?
   boardMotion : BoardMotion?
   spaceTransition : SpaceTransition?
-  viewport : @common.Viewport
+  viewport : ViewportSize
   hoveredBoxId : String?
   showBackups : Bool
   showHelp : Bool
   showLevelComplete : Bool
   darkMode : Bool
-  solvedLevels : Map[Int, Bool]
-  historyIndex : Int?
+  solvedLevels : Map[Int32, Bool]
+  historyIndex : Int32?
   isPlaying : Bool
-  nextNoticeId : Int
+  nextNoticeId : Int32
   notice : Notice?
   lastHandledKey : String?
-  lastHandledKeyAt : Int
+  lastHandledKeyAt : Int32
 }
 
 ///|
+impl Eq for AppModel with fn equal(self, other) {
+  // Updates produce a new record and can share large game histories.
+  physical_equal(self, other)
+}
+
+///|
+#derive(Eq)
 priv enum PlayLayoutMode {
   Wide
   Compact
-} derive(Eq)
+}
 
 ///|
 priv struct BoardFit {
-  width : Int
-  height : Int
+  width : Int32
+  height : Int32
 }
 
 ///|
 priv struct PlayLayout {
   mode : PlayLayoutMode
   boardFit : BoardFit
-  boardWidthBudget : Int
-  boardHeightBudget : Int
-  hudWidth : Int
-  compactHudHeight : Int
-  replayHeight : Int
+  boardWidthBudget : Int32
+  boardHeightBudget : Int32
+  hudWidth : Int32
+  compactHudHeight : Int32
+  replayHeight : Int32
   shortHeight : Bool
 }
 
 ///|
 priv struct PlayViewData {
   displayModel : GameModel
-  currentStep : Int
-  totalSteps : Int
+  currentStep : Int32
+  totalSteps : Int32
   isHistoryView : Bool
   layout : PlayLayout
 }
@@ -167,12 +182,12 @@ priv enum AppMsg {
   OpenEditorFromPlay
   ReturnFromEditor
   ToggleDarkMode
-  DismissNotice(Int)
+  DismissNotice(Int32)
   SetHoveredBox(String?)
-  ViewportChanged(@common.Viewport)
+  ViewportChanged(ViewportSize)
   KeyDown(@common.Keyboard)
   CreateBackup
-  RestoreBackup(Int)
+  RestoreBackup(Int32)
   OpenBackups
   CloseBackups
   OpenHelp
@@ -197,10 +212,10 @@ priv enum AppMsg {
   EditorSetName(String)
   EditorSetDescription(String)
   EditorResize(Dim, String)
-  EditorInsert(Dim, Int)
+  EditorInsert(Dim, Int32)
   EditorDelete(Dim)
   EditorSetTool(Tool)
-  EditorSelectSpace(Int)
+  EditorSelectSpace(Int32)
   EditorAddSpace
   EditorSetOpeningOffset(SpaceSide, String)
   EditorSetOpeningPortal(SpaceSide, String)
@@ -215,7 +230,7 @@ priv enum AppMsg {
   ShareLinkCopied
   ShareLinkCopyFailed(String)
   SaveEditorLevel
-  DeleteCustomLevel(Int)
+  DeleteCustomLevel(Int32)
   EditorExportLevel
   EditorImportLevel
   EditorImportLoaded(String)
@@ -226,7 +241,7 @@ priv enum AppMsg {
 fn initial_editor_model() -> EditorModel {
   {
     level: Level::new_level(),
-    history: @list.empty(),
+    history: List([]),
     activeSpace: 0,
     tool: WallTool,
     builder: AtomBuilder,
@@ -271,26 +286,26 @@ fn initial_app_model() -> AppModel {
 priv enum AppRoute {
   MenuRoute
   EditorRoute
-  EditorCustomRoute(Int)
-  BuiltinLevelRoute(Int)
-  CustomLevelRoute(Int)
+  EditorCustomRoute(Int32)
+  BuiltinLevelRoute(Int32)
+  CustomLevelRoute(Int32)
   UnknownRoute
 }
 
 ///|
 fn fit_board(
-  board_width : Int,
-  board_height : Int,
-  max_width : Int,
-  max_height : Int,
+  board_width : Int32,
+  board_height : Int32,
+  max_width : Int32,
+  max_height : Int32,
 ) -> BoardFit {
   let safe_width = @cmp.maximum(max_width, 1)
   let safe_height = @cmp.maximum(max_height, 1)
   let width_from_height = safe_height * board_width / board_height
   if width_from_height <= safe_width {
-    { width: width_from_height, height: safe_height }
+    { width: width_from_height, height: safe_height, }
   } else {
-    { width: safe_width, height: safe_width * board_height / board_width }
+    { width: safe_width, height: safe_width * board_height / board_width, }
   }
 }
 
@@ -491,7 +506,7 @@ fn derive_editor_board_fit(model : AppModel) -> BoardFit {
 }
 
 ///|
-fn find_level(level_id : Int) -> Level? {
+fn find_level(level_id : Int32) -> Level? {
   let levels = get_levels()
   match levels.search_by(level => level.id == level_id) {
     Some(index) => Some(levels[index])
@@ -523,15 +538,12 @@ fn internal_route_url(url : @url.Url) -> String {
 
 ///|
 fn route_path_from_internal_url(route_url : String) -> String {
-  let path_with_query = match
-    route_url.split("#").map(StringView::to_string).collect() {
-    [path] => path
+  let path_with_query = match route_url.split("#").collect() {
     [path, ..] => path
     _ => "/"
   }
-  match path_with_query.split("?").map(StringView::to_string).collect() {
-    [path] => path
-    [path, ..] => path
+  match path_with_query.split("?").collect() {
+    [path, ..] => path.to_owned()
     _ => "/"
   }
 }
@@ -545,8 +557,8 @@ fn share_route_url(code : String) -> String {
 fn share_code_from_fragment(fragment : String?) -> String? {
   match fragment {
     Some(text) =>
-      match text.split("=").map(StringView::to_string).collect() {
-        ["share", code] if code != "" => Some(code)
+      match text.split("=").collect() {
+        ["share", code] if !code.is_empty() => Some(code.to_owned())
         _ => None
       }
     None => None
@@ -555,7 +567,7 @@ fn share_code_from_fragment(fragment : String?) -> String? {
 
 ///|
 fn normalize_shared_level(level : Level) -> Level {
-  { ..level, id: now_millis() }
+  { ..level, id: now_millis(), }
 }
 
 ///|
@@ -571,8 +583,8 @@ fn shared_level_from_url(url : @url.Url) -> (String, Level)? {
 }
 
 ///|
-fn parse_route_level_id(raw_id : String) -> Int? {
-  try @string.parse_int(raw_id[:], base=10) catch {
+fn parse_route_level_id(raw_id : StringView) -> Int32? {
+  try @string.parse_int(raw_id, radix=10) catch {
     _ => None
   } noraise {
     id => Some(id)
@@ -581,7 +593,7 @@ fn parse_route_level_id(raw_id : String) -> Int? {
 
 ///|
 fn parse_route(path : String) -> AppRoute {
-  match path.split("/").map(StringView::to_string).collect() {
+  match path.split("/").collect() {
     [""] | ["", ""] => MenuRoute
     ["", "editor"] => EditorRoute
     ["", "editor", raw_id] =>
@@ -604,7 +616,7 @@ fn parse_route(path : String) -> AppRoute {
 }
 
 ///|
-fn is_builtin_level(level_id : Int) -> Bool {
+fn is_builtin_level(level_id : Int32) -> Bool {
   find_level(level_id) is Some(_)
 }
 
@@ -685,28 +697,28 @@ fn route_model(model : AppModel, url : @url.Url) -> AppModel {
     None => ()
   }
   match parse_route(path) {
-    MenuRoute => { ..base, viewMode: Menu }
-    EditorRoute => { ..base, viewMode: Edit }
+    MenuRoute => { ..base, viewMode: Menu, }
+    EditorRoute => { ..base, viewMode: Edit, }
     EditorCustomRoute(level_id) =>
       match find_custom_level(base.customLevels, level_id) {
-        Some(level) => { ..set_editor_level(base, level), viewMode: Edit }
-        None => { ..base, viewMode: Edit }
+        Some(level) => { ..set_editor_level(base, level), viewMode: Edit, }
+        None => { ..base, viewMode: Edit, }
       }
     BuiltinLevelRoute(level_id) =>
       match find_level(level_id) {
         Some(level) =>
-          { ..with_live_game(base, reset_level(level)), viewMode: Play }
-        None => { ..base, viewMode: Menu }
+          { ..with_live_game(base, reset_level(level)), viewMode: Play, }
+        None => { ..base, viewMode: Menu, }
       }
     CustomLevelRoute(level_id) =>
       match find_custom_level(base.customLevels, level_id) {
         Some(level) => {
           let next = set_editor_level(base, level)
-          { ..with_live_game(next, reset_level(level)), viewMode: Play }
+          { ..with_live_game(next, reset_level(level)), viewMode: Play, }
         }
-        None => { ..base, viewMode: Menu }
+        None => { ..base, viewMode: Menu, }
       }
-    UnknownRoute => { ..base, viewMode: Menu }
+    UnknownRoute => { ..base, viewMode: Menu, }
   }
 }
 
@@ -729,16 +741,7 @@ fn current_level_description(model : AppModel) -> String {
 }
 
 ///|
-fn solved_count(solved_levels : Map[Int, Bool]) -> Int {
-  let mut count = 0
-  for _, _ in solved_levels {
-    count += 1
-  }
-  count
-}
-
-///|
-fn current_display_step(model : AppModel) -> Int {
+fn current_display_step(model : AppModel) -> Int32 {
   let total_steps = live_move_count(model)
   match model.historyIndex {
     Some(step) if step >= 0 && step < total_steps => step
@@ -757,7 +760,7 @@ fn display_game(model : AppModel) -> GameModel {
 }
 
 ///|
-fn live_move_count(model : AppModel) -> Int {
+fn live_move_count(model : AppModel) -> Int32 {
   model_move_count(model.gameModel)
 }
 
@@ -766,8 +769,9 @@ fn with_game(model : AppModel, next_game : GameModel) -> AppModel {
   let next_level_id = model_level_id(next_game)
   let level_changed = next_level_id != model_level_id(model.gameModel)
   let solved_levels = if model_is_solved(next_game) &&
-    is_builtin_level(next_level_id) {
-    model.solvedLevels..set(next_level_id, true)
+    is_builtin_level(next_level_id) &&
+    !model.solvedLevels.contains(next_level_id) {
+    model.solvedLevels.copy()..set(next_level_id, true)
   } else {
     model.solvedLevels
   }
@@ -800,7 +804,7 @@ fn with_game(model : AppModel, next_game : GameModel) -> AppModel {
 
 ///|
 fn with_live_game(model : AppModel, next_game : GameModel) -> AppModel {
-  { ..with_game(model, next_game), historyIndex: None, isPlaying: false }
+  { ..with_game(model, next_game), historyIndex: None, isPlaying: false, }
 }
 
 ///|
@@ -808,10 +812,10 @@ fn replay_step_prev(model : AppModel) -> AppModel {
   let max_steps = live_move_count(model)
   match model.historyIndex {
     Some(step) if step > 0 =>
-      { ..model, historyIndex: Some(step - 1), isPlaying: false }
-    Some(_) => { ..model, historyIndex: Some(0), isPlaying: false }
+      { ..model, historyIndex: Some(step - 1), isPlaying: false, }
+    Some(_) => { ..model, historyIndex: Some(0), isPlaying: false, }
     None if max_steps > 0 =>
-      { ..model, historyIndex: Some(max_steps - 1), isPlaying: false }
+      { ..model, historyIndex: Some(max_steps - 1), isPlaying: false, }
     None => model
   }
 }
@@ -821,8 +825,8 @@ fn replay_step_next(model : AppModel) -> AppModel {
   let max_steps = live_move_count(model)
   match model.historyIndex {
     Some(step) if step + 1 < max_steps =>
-      { ..model, historyIndex: Some(step + 1), isPlaying: false }
-    Some(_) => { ..model, historyIndex: None, isPlaying: false }
+      { ..model, historyIndex: Some(step + 1), isPlaying: false, }
+    Some(_) => { ..model, historyIndex: None, isPlaying: false, }
     None => model
   }
 }
@@ -832,11 +836,11 @@ fn replay_seek(model : AppModel, value : String) -> AppModel {
   let total_steps = live_move_count(model)
   let step = parse_int_or(value, current_display_step(model))
   if step >= total_steps {
-    { ..model, historyIndex: None, isPlaying: false }
+    { ..model, historyIndex: None, isPlaying: false, }
   } else if step <= 0 {
-    { ..model, historyIndex: Some(0), isPlaying: false }
+    { ..model, historyIndex: Some(0), isPlaying: false, }
   } else {
-    { ..model, historyIndex: Some(step), isPlaying: false }
+    { ..model, historyIndex: Some(step), isPlaying: false, }
   }
 }
 
@@ -850,7 +854,7 @@ fn current_or_editor_level(model : AppModel) -> Level {
 }
 
 ///|
-fn clamp_editor_space_index(level : Level, index : Int) -> Int {
+fn clamp_editor_space_index(level : Level, index : Int32) -> Int32 {
   let space_count = Level::space_count(level)
   if space_count <= 0 {
     0
@@ -860,7 +864,7 @@ fn clamp_editor_space_index(level : Level, index : Int) -> Int {
 }
 
 ///|
-fn editor_space_id(editor : EditorModel) -> Int {
+fn editor_space_id(editor : EditorModel) -> Int32 {
   clamp_editor_space_index(editor.level, editor.activeSpace)
 }
 
@@ -896,7 +900,7 @@ fn default_formula_text(builder : EditorBuilder) -> String {
 }
 
 ///|
-fn skip_formula_spaces(chars : Array[Char], start : Int) -> Int {
+fn skip_formula_spaces(chars : Array[Char], start : Int32) -> Int32 {
   let mut index = start
   while index < chars.length() {
     match chars[index] {
@@ -924,7 +928,7 @@ fn is_formula_ident_continue(char : Char) -> Bool {
 }
 
 ///|
-fn collect_formula_ident(chars : Array[Char], start : Int) -> (String, Int) {
+fn collect_formula_ident(chars : Array[Char], start : Int32) -> (String, Int32) {
   let letters : Array[Char] = []
   let mut next = start
   while next < chars.length() && is_formula_ident_continue(chars[next]) {
@@ -935,7 +939,10 @@ fn collect_formula_ident(chars : Array[Char], start : Int) -> (String, Int) {
 }
 
 ///|
-fn parse_formula_primary(chars : Array[Char], start : Int) -> (Formula?, Int) {
+fn parse_formula_primary(
+  chars : Array[Char],
+  start : Int32,
+) -> (Formula?, Int32) {
   let index = skip_formula_spaces(chars, start)
   guard index < chars.length() else { return (None, start) }
   match chars[index] {
@@ -967,9 +974,9 @@ fn parse_formula_primary(chars : Array[Char], start : Int) -> (Formula?, Int) {
 fn parse_formula_and_tail(
   chars : Array[Char],
   left : Formula,
-  next : Int,
-  start : Int,
-) -> (Formula?, Int) {
+  next : Int32,
+  start : Int32,
+) -> (Formula?, Int32) {
   let operator_index = skip_formula_spaces(chars, next)
   if operator_index < chars.length() &&
     (chars[operator_index] == '&' || chars[operator_index] == '∧') {
@@ -985,7 +992,7 @@ fn parse_formula_and_tail(
 }
 
 ///|
-fn parse_formula_and(chars : Array[Char], start : Int) -> (Formula?, Int) {
+fn parse_formula_and(chars : Array[Char], start : Int32) -> (Formula?, Int32) {
   let (initial, next) = parse_formula_primary(chars, start)
   match initial {
     Some(left) => parse_formula_and_tail(chars, left, next, start)
@@ -997,9 +1004,9 @@ fn parse_formula_and(chars : Array[Char], start : Int) -> (Formula?, Int) {
 fn parse_formula_or_tail(
   chars : Array[Char],
   left : Formula,
-  next : Int,
-  start : Int,
-) -> (Formula?, Int) {
+  next : Int32,
+  start : Int32,
+) -> (Formula?, Int32) {
   let operator_index = skip_formula_spaces(chars, next)
   if operator_index < chars.length() &&
     (chars[operator_index] == '|' || chars[operator_index] == '∨') {
@@ -1015,7 +1022,7 @@ fn parse_formula_or_tail(
 }
 
 ///|
-fn parse_formula_or(chars : Array[Char], start : Int) -> (Formula?, Int) {
+fn parse_formula_or(chars : Array[Char], start : Int32) -> (Formula?, Int32) {
   let (initial, next) = parse_formula_and(chars, start)
   match initial {
     Some(left) => parse_formula_or_tail(chars, left, next, start)
@@ -1026,8 +1033,8 @@ fn parse_formula_or(chars : Array[Char], start : Int) -> (Formula?, Int) {
 ///|
 fn parse_formula_implication(
   chars : Array[Char],
-  start : Int,
-) -> (Formula?, Int) {
+  start : Int32,
+) -> (Formula?, Int32) {
   let (left, next) = parse_formula_or(chars, start)
   guard left is Some(left_formula) else { return (None, start) }
   let operator_index = skip_formula_spaces(chars, next)
@@ -1070,8 +1077,8 @@ fn parse_formula_text(text : String) -> Formula? {
 }
 
 ///|
-fn parse_space_index_text(text : String) -> Int? {
-  let value = @string.parse_int(text[:], base=10) catch { _ => -1 }
+fn parse_space_index_text(text : String) -> Int32? {
+  let value = @string.parse_int(text, radix=10) catch { _ => -1 }
   if value >= 0 {
     Some(value)
   } else {
@@ -1080,7 +1087,7 @@ fn parse_space_index_text(text : String) -> Int? {
 }
 
 ///|
-fn parse_editor_space_index(editor : EditorModel) -> Int? {
+fn parse_editor_space_index(editor : EditorModel) -> Int32? {
   match parse_space_index_text(editor.spaceIndexText) {
     Some(index) if index >= 0 && index < Level::space_count(editor.level) =>
       Some(index)
@@ -1143,17 +1150,17 @@ fn set_notice(model : AppModel, tone : NoticeTone, text : String) -> AppModel {
   {
     ..model,
     nextNoticeId: next_notice_id,
-    notice: Some({ id: next_notice_id, tone, text }),
+    notice: Some({ id: next_notice_id, tone, text, }),
   }
 }
 
 ///|
 fn clear_notice(model : AppModel) -> AppModel {
-  { ..model, notice: None }
+  { ..model, notice: None, }
 }
 
 ///|
-fn dismiss_notice(model : AppModel, notice_id : Int) -> AppModel {
+fn dismiss_notice(model : AppModel, notice_id : Int32) -> AppModel {
   match model.notice {
     Some(notice) if notice.id == notice_id => clear_notice(model)
     _ => model
@@ -1161,7 +1168,7 @@ fn dismiss_notice(model : AppModel, notice_id : Int) -> AppModel {
 }
 
 ///|
-fn parse_opening_offset(text : String) -> Int? {
+fn parse_opening_offset(text : String) -> Int32? {
   if text == "" {
     None
   } else {
@@ -1188,11 +1195,11 @@ fn opening_offset_text(value : SpaceOpening?) -> String {
 ///|
 fn updated_opening(
   current : SpaceOpening?,
-  offset? : Int? = match current {
+  offset~ : Int32? = match current {
     Some(value) => Some(value.offset)
     None => None
   },
-  via_portal? : String = opening_portal_text(current),
+  via_portal~ : String = opening_portal_text(current),
 ) -> SpaceOpening? {
   match offset {
     Some(value) if via_portal != "" => Some(opening(value, via_portal))
@@ -1234,7 +1241,7 @@ fn set_editor_level(model : AppModel, level : Level) -> AppModel {
       ..model.editor,
       level,
       activeSpace: clamp_editor_space_index(level, level.playerStartLoc.space),
-      history: @list.empty(),
+      history: List([]),
     },
   }
 }
@@ -1242,14 +1249,14 @@ fn set_editor_level(model : AppModel, level : Level) -> AppModel {
 ///|
 fn normalize_editor_level(level : Level) -> Level {
   if is_builtin_level(level.id) {
-    { ..level, id: now_millis() }
+    { ..level, id: now_millis(), }
   } else {
     level
   }
 }
 
 ///|
-fn find_custom_level(levels : Array[Level], level_id : Int) -> Level? {
+fn find_custom_level(levels : Array[Level], level_id : Int32) -> Level? {
   match levels.search_by(level => level.id == level_id) {
     Some(index) => Some(levels[index])
     None => None
@@ -1268,7 +1275,7 @@ fn upsert_custom_level(levels : Array[Level], level : Level) -> Array[Level] {
 }
 
 ///|
-fn delete_custom_level(levels : Array[Level], level_id : Int) -> Array[Level] {
+fn delete_custom_level(levels : Array[Level], level_id : Int32) -> Array[Level] {
   levels.filter(level => level.id != level_id)
 }
 
@@ -1286,7 +1293,7 @@ fn level_export_name(level : Level) -> String {
 fn share_absolute_url(model : AppModel, code : String) -> String {
   match model.currentUrl {
     Some(url) =>
-      { ..url, path: "", query: None, fragment: Some("share=\{code}") }.to_string()
+      { ..url, path: "", query: None, fragment: Some("share=\{code}"), }.to_string()
     None => share_route_url(code)
   }
 }
@@ -1299,9 +1306,9 @@ fn editor_from_live_board(model : AppModel) -> Level {
   let is_builtin = is_builtin_level(level_id)
   let level = model_to_level(game, base)
   if is_builtin {
-    { ..level, id: now_millis(), name: "\{base.name} (Remix)" }
+    { ..level, id: now_millis(), name: "\{base.name} (Remix)", }
   } else {
-    { ..level, id: model.editor.level.id, name: model.editor.level.name }
+    { ..level, id: model.editor.level.id, name: model.editor.level.name, }
   }
 }
 
@@ -1315,32 +1322,32 @@ fn editor_undo(model : AppModel) -> AppModel {
     {
       ..model,
       shareCode: None,
-      editor: { ..model.editor, level: prev, history: rest },
+      editor: { ..model.editor, level: prev, history: rest, },
     }
   }
 }
 
 ///|
 #cfg(target="js")
-extern "js" fn initial_viewport_width() -> Int = "() => window.innerWidth"
+extern "js" fn initial_viewport_width() -> Int32 = "() => window.innerWidth"
 
 ///|
 #cfg(target="js")
-extern "js" fn initial_viewport_height() -> Int = "() => window.innerHeight"
+extern "js" fn initial_viewport_height() -> Int32 = "() => window.innerHeight"
 
 ///|
-fn initial_viewport() -> @common.Viewport {
-  { width: initial_viewport_width(), height: initial_viewport_height() }
+fn initial_viewport() -> ViewportSize {
+  { width: initial_viewport_width(), height: initial_viewport_height(), }
 }
 
 ///|
-fn now_millis() -> Int {
+fn now_millis() -> Int32 {
   @env.now().to_int()
 }
 
 ///|
-fn parse_int_or(text : String, fallback : Int) -> Int {
-  @string.parse_int(text[:], base=10) catch {
+fn parse_int_or(text : String, fallback : Int32) -> Int32 {
+  @string.parse_int(text, radix=10) catch {
     _ => fallback
   }
 }

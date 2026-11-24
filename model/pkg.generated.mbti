@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "username/temp_moon/model"
+package "CAIMEOX/singularity/model"
 
 import {
   "moonbitlang/core/json",
@@ -8,23 +8,23 @@ import {
 // Values
 pub fn apply_replay(Level, Array[Direction]) -> GameModel
 
-pub fn backup_height(Backup) -> Int
+pub fn backup_height(Backup) -> Int32
 
-pub fn backup_move_count(Backup) -> Int
+pub fn backup_move_count(Backup) -> Int32
 
-pub fn backup_timestamp(Backup) -> Int
+pub fn backup_timestamp(Backup) -> Int32
 
-pub fn backup_width(Backup) -> Int
+pub fn backup_width(Backup) -> Int32
 
 pub fn compose_entities(EntityKind, EntityKind) -> EntityKind?
 
-pub fn create_backup(GameModel, Int) -> GameModel
+pub fn create_backup(GameModel, Int32) -> GameModel
 
 pub fn get_levels() -> Array[Level]
 
-pub fn index_history(GameModel, Int) -> GameModel
+pub fn index_history(GameModel, Int32) -> GameModel
 
-pub fn jump_to_history(GameModel, Int) -> GameModel
+pub fn jump_to_history(GameModel, Int32) -> GameModel
 
 pub fn key_control_action(String, Bool, Bool, Bool, Bool) -> KeyAction
 
@@ -36,57 +36,57 @@ pub fn load_replay(String) -> ReplayData?
 
 pub fn load_shared_level(String) -> Level?
 
-pub fn make_single_space_level(Int, String, String, Int, Int, Position, Array[Box], Array[Target]) -> Level
+pub fn make_single_space_level(Int32, String, String, Int32, Int32, Position, Array[Box], Array[Target]) -> Level
 
-pub fn make_space_level(Int, String, String, Int, LocatedPosition, Array[Space]) -> Level
+pub fn make_space_level(Int32, String, String, Int32, LocatedPosition, Array[Space]) -> Level
 
-pub fn model_box_space(GameModel, String) -> Int?
+pub fn model_box_space(GameModel, String) -> Int32?
 
 pub fn model_boxes(GameModel) -> Array[Box]
 
-pub fn model_height(GameModel) -> Int
+pub fn model_height(GameModel) -> Int32
 
 pub fn model_input_history(GameModel) -> Array[Direction]
 
 pub fn model_is_solved(GameModel) -> Bool
 
-pub fn model_level_id(GameModel) -> Int
+pub fn model_level_id(GameModel) -> Int32
 
-pub fn model_move_count(GameModel) -> Int
+pub fn model_move_count(GameModel) -> Int32
 
-pub fn model_parent_space(GameModel, Int) -> Int?
+pub fn model_parent_space(GameModel, Int32) -> Int32?
 
 pub fn model_player(GameModel) -> Position
 
 pub fn model_player_host_position(GameModel) -> Position?
 
-pub fn model_player_nesting_depth(GameModel) -> Int
+pub fn model_player_nesting_depth(GameModel) -> Int32
 
-pub fn model_player_space(GameModel) -> Int
+pub fn model_player_space(GameModel) -> Int32
 
-pub fn model_space(GameModel, Int) -> Space?
+pub fn model_space(GameModel, Int32) -> Space?
 
-pub fn model_space_player(GameModel, Int) -> Position?
+pub fn model_space_player(GameModel, Int32) -> Position?
 
-pub fn model_space_view(GameModel, Int) -> GameModel?
+pub fn model_space_view(GameModel, Int32) -> GameModel?
 
 pub fn model_targets(GameModel) -> Array[Target]
 
 pub fn model_to_level(GameModel, Level) -> Level
 
-pub fn model_width(GameModel) -> Int
+pub fn model_width(GameModel) -> Int32
 
-pub fn opening(Int, String) -> SpaceOpening
+pub fn opening(Int32, String) -> SpaceOpening
 
 pub fn reset_level(Level) -> GameModel
 
-pub fn restore_backup(GameModel, Int) -> GameModel
+pub fn restore_backup(GameModel, Int32) -> GameModel
 
 pub fn rev_backup(GameModel) -> Array[Backup]
 
 pub fn save_level(Level) -> String
 
-pub fn save_replay(Int, Int, Array[Direction]) -> String
+pub fn save_replay(Int32, Int32, Array[Direction]) -> String
 
 pub fn save_shared_level(Level) -> String
 
@@ -97,44 +97,51 @@ pub fn update_model(GameModel, Direction) -> GameModel
 // Errors
 
 // Types and methods
-type Backup derive(Eq)
+#derive(Eq)
+type Backup
 
+#derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct Box {
   id : String
   kind : EntityKind
   position : Position
-} derive(Eq, ToJson, @json.FromJson)
+}
 
+#derive(Eq)
 pub(all) enum Dim {
   X
   Y
-} derive(Eq)
+}
 pub fn[T] Dim::run(Self, T, T) -> T
 
+#derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) enum Direction {
   Up
   Down
   Left
   Right
-} derive(Eq, ToJson, @json.FromJson)
+}
 
+#derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) enum EntityKind {
   Wall
   Term(Formula)
   Token(ToolToken)
-  SpaceBox(Int)
-} derive(Eq, ToJson, @json.FromJson)
+  SpaceBox(Int32)
+}
 
+#derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) enum Formula {
   Atom(String)
   Implication(Formula, Formula)
   And(Formula, Formula)
   Or(Formula, Formula)
   Neg(Formula)
-} derive(Eq, ToJson, @json.FromJson)
+}
 
 type GameModel
 
+#derive(Eq)
 pub(all) enum KeyAction {
   None
   Undo
@@ -142,101 +149,113 @@ pub(all) enum KeyAction {
   OpenBackups
   CloseBackups
   OpenMenu
-} derive(Eq)
+}
 
+#derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct Level {
-  id : Int
+  id : Int32
   name : String
   description : String
-  width : Int
-  height : Int
+  width : Int32
+  height : Int32
   playerStart : Position
-  rootSpace : Int
+  rootSpace : Int32
   playerStartLoc : LocatedPosition
   boxes : Array[Box]
   targets : Array[Target]
   spaces : Array[Space]
-} derive(Eq, ToJson, @json.FromJson)
+}
 pub fn Level::add_space(Self) -> Self
 pub fn Level::delete_grid(Self, Dim) -> Self
-pub fn Level::delete_space_grid(Self, Int, Dim) -> Self
-pub fn Level::insert_grid(Self, Dim, Int) -> Self
-pub fn Level::insert_space_grid(Self, Int, Dim, Int) -> Self
+pub fn Level::delete_space_grid(Self, Int32, Dim) -> Self
+pub fn Level::insert_grid(Self, Dim, Int32) -> Self
+pub fn Level::insert_space_grid(Self, Int32, Dim, Int32) -> Self
 pub fn Level::new_level() -> Self
-pub fn Level::resize_level(Self, Dim, Int) -> Self
-pub fn Level::resize_space(Self, Int, Dim, Int) -> Self
-pub fn Level::set_space_opening(Self, Int, SpaceSide, SpaceOpening?) -> Self
-pub fn Level::space_count(Self) -> Int
+pub fn Level::resize_level(Self, Dim, Int32) -> Self
+pub fn Level::resize_space(Self, Int32, Dim, Int32) -> Self
+pub fn Level::set_space_opening(Self, Int32, SpaceSide, SpaceOpening?) -> Self
+pub fn Level::space_count(Self) -> Int32
 pub fn Level::update_cell(Self, Position, Tool, EntityKind) -> Self
-pub fn Level::update_space_cell(Self, Int, Position, Tool, EntityKind) -> Self
+pub fn Level::update_space_cell(Self, Int32, Position, Tool, EntityKind) -> Self
 
+#derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct LocatedPosition {
-  space : Int
+  space : Int32
   pos : Position
-} derive(Eq, ToJson, @json.FromJson)
+}
 
+#derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct Position {
-  x : Int
-  y : Int
-} derive(Eq, ToJson, @json.FromJson)
+  x : Int32
+  y : Int32
+}
 
+#derive(@json.FromJson, @json.ToJson)
 pub(all) struct ReplayData {
-  levelId : Int
-  timestamp : Int
+  levelId : Int32
+  timestamp : Int32
   moves : Array[Direction]
-} derive(ToJson, @json.FromJson)
+}
 
-type Snapshot derive(Eq)
+#derive(Eq)
+type Snapshot
 
+#derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct Space {
-  width : Int
-  height : Int
+  width : Int32
+  height : Int32
   openings : SpaceOpenings
   boxes : Array[Box]
   targets : Array[Target]
-} derive(Eq, ToJson, @json.FromJson)
+}
 
+#derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct SpaceOpening {
-  offset : Int
+  offset : Int32
   viaPortal : String
-} derive(Eq, ToJson, @json.FromJson)
+}
 
+#derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct SpaceOpenings {
   top : SpaceOpening?
   right : SpaceOpening?
   bottom : SpaceOpening?
   left : SpaceOpening?
-} derive(Eq, ToJson, @json.FromJson)
+}
 
+#derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) enum SpaceSide {
   TopSide
   RightSide
   BottomSide
   LeftSide
-} derive(Eq, ToJson, @json.FromJson)
+}
 
-type SpaceSnapshot derive(Eq)
+#derive(Eq)
+type SpaceSnapshot
 
+#derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct Target {
   id : String
   position : Position
   requiredKind : EntityKind?
-} derive(Eq, ToJson, @json.FromJson)
+}
 
+#derive(Eq)
 pub(all) enum Tool {
   WallTool
   Player
   Target
   Box
   Eraser
-} derive(Eq)
+}
 
+#derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) enum ToolToken {
   Pi1
   Pi2
-} derive(Eq, ToJson, @json.FromJson)
+}
 
 // Type aliases
 
 // Traits
-

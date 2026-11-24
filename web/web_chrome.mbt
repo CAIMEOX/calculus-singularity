@@ -1,11 +1,11 @@
 ///|
 fn toolbar_icon_button(
-  dispatch : @rabbita.Dispatch[AppMsg],
+  dispatch : @rabbita.Emit[AppMsg],
   msg : AppMsg,
   symbol : String,
   label : String,
-  primary? : Bool = false,
-  muted? : Bool = false,
+  primary~ : Bool = false,
+  muted~ : Bool = false,
 ) -> @html.Html {
   let class_name = if muted {
     "flex h-11 w-11 items-center justify-center border border-stone-200 bg-stone-100/70 text-stone-400 dark:border-stone-800 dark:bg-stone-900/30 dark:text-stone-600"

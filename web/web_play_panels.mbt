@@ -1,10 +1,10 @@
 ///|
 fn play_panel_button(
-  dispatch : @rabbita.Dispatch[AppMsg],
+  dispatch : @rabbita.Emit[AppMsg],
   msg : AppMsg,
   label : String,
-  primary? : Bool = false,
-  dense? : Bool = false,
+  primary~ : Bool = false,
+  dense~ : Bool = false,
 ) -> @html.Html {
   let class_name = if primary {
     if dense {
@@ -22,12 +22,12 @@ fn play_panel_button(
 
 ///|
 fn replay_controls(
-  dispatch : @rabbita.Dispatch[AppMsg],
-  current_step : Int,
-  total_steps : Int,
+  dispatch : @rabbita.Emit[AppMsg],
+  current_step : Int32,
+  total_steps : Int32,
   is_history_view : Bool,
   is_playing : Bool,
-  dense? : Bool = false,
+  dense~ : Bool = false,
 ) -> @html.Html {
   let rail_class = if dense {
     "game-replay-rail shrink-0 px-5 py-4"
@@ -69,13 +69,12 @@ fn replay_controls(
         },
       ]),
       @html.input(
-        input_type=@html.Range,
+        input_type=Range,
         class=slider_class,
         min=0,
         max=total_steps,
         value="\{current_step}",
         on_input=dispatch.map(value => ReplaySeek(value)),
-        empty_children,
       ),
       @html.div(class="flex flex-wrap gap-2", [
         play_panel_button(dispatch, ReplayToStart, "Start", dense~),
@@ -115,7 +114,7 @@ fn replay_controls(
 fn play_context_card(
   game : GameModel,
   hovered_box_id : String?,
-  compact? : Bool = false,
+  compact~ : Bool = false,
 ) -> @html.Html {
   let shell_class = if compact {
     "game-sidebar-card flex h-full min-w-[316px] max-w-[344px] flex-col p-4"
@@ -131,7 +130,7 @@ fn play_context_card(
 }
 
 ///|
-fn play_objective_card(game : GameModel, compact? : Bool = false) -> @html.Html {
+fn play_objective_card(game : GameModel, compact~ : Bool = false) -> @html.Html {
   let shell_class = if compact {
     "game-sidebar-card flex h-full min-w-[316px] max-w-[344px] flex-col p-4"
   } else {

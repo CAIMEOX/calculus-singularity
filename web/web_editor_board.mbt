@@ -8,7 +8,7 @@ priv struct EditorCellPlan {
 ///|
 fn derive_editor_cell_plans(
   editor : EditorModel,
-) -> (Int, Int, Array[EditorCellPlan]) {
+) -> (Int32, Int32, Array[EditorCellPlan]) {
   let level = editor.level
   let space_id = editor_space_id(editor)
   let space = editor_space(editor)
@@ -25,7 +25,7 @@ fn derive_editor_cell_plans(
   let plans : Array[EditorCellPlan] = []
   for y in 0..<height {
     for x in 0..<width {
-      let pos : Position = { x, y }
+      let pos : Position = { x, y, }
       let target = find_target_at(width, targets, lookup, pos)
       let box = find_box_at(width, boxes, lookup, pos)
       let is_player = match player {
@@ -85,7 +85,7 @@ fn derive_editor_cell_plans(
       }
       let class_name = "cursor-pointer hover:ring-1 hover:ring-stone-500/60 " +
         board_cell_class(target, is_wall)
-      plans.push({ pos, className: class_name, children: cell_children })
+      plans.push({ pos, className: class_name, children: cell_children, })
     }
   }
   (width, height, plans)
@@ -93,7 +93,7 @@ fn derive_editor_cell_plans(
 
 ///|
 fn editor_cell_view(
-  dispatch : @rabbita.Dispatch[AppMsg],
+  dispatch : @rabbita.Emit[AppMsg],
   plan : EditorCellPlan,
 ) -> @html.Html {
   let attrs = @html.Attrs::build().on_click(_ => {
@@ -105,8 +105,8 @@ fn editor_cell_view(
 ///|
 fn editor_grid_view(
   editor : EditorModel,
-  dispatch : @rabbita.Dispatch[AppMsg],
-  fit? : BoardFit? = None,
+  dispatch : @rabbita.Emit[AppMsg],
+  fit~ : BoardFit? = None,
 ) -> @html.Html {
   let (width, height, plans) = derive_editor_cell_plans(editor)
   let cells = plans.map(plan => editor_cell_view(dispatch, plan))

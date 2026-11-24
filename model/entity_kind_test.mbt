@@ -15,7 +15,7 @@ test "EntityKind JSON compatibility" {
   let pi1_kind : EntityKind = @json.from_json(pi1_json)
   let atom_kind : EntityKind = @json.from_json(atom_json)
   let space_kind : EntityKind = @json.from_json(space_json)
-  let roundtrip_kind : EntityKind = @json.from_json(formula_kind.to_json())
+  let roundtrip_kind : EntityKind = @json.from_json(@json.to_json(formula_kind))
   let legacy_pi1_rejected = try (@json.from_json("Pi1") : EntityKind) catch {
     _ => true
   } noraise {
@@ -30,9 +30,9 @@ test "EntityKind JSON compatibility" {
   assert_true(atom_kind == Term(Atom("A")))
   assert_true(space_kind == SpaceBox(2))
   assert_true(roundtrip_kind == formula_kind)
-  @json.json_inspect(pi1_kind_value, content=["Token", "Pi1"])
-  @json.json_inspect(atom_kind_value, content=["Term", ["Atom", "A"]])
-  @json.json_inspect(space_kind_value, content=["SpaceBox", 2])
+  json_inspect(pi1_kind_value, content=["Token", "Pi1"])
+  json_inspect(atom_kind_value, content=["Term", ["Atom", "A"]])
+  json_inspect(space_kind_value, content=["SpaceBox", 2])
   assert_true(legacy_pi1_rejected)
 }
 

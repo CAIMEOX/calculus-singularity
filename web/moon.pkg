@@ -1,5 +1,5 @@
 import {
-  "username/temp_moon/model",
+  "CAIMEOX/singularity/model",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
   "moonbitlang/core/list",

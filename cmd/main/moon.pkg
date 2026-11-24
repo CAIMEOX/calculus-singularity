@@ -1,9 +1,7 @@
 import {
-  "username/temp_moon/web",
+  "CAIMEOX/singularity/web",
 }
 
 supported_targets = "js"
 
-options(
-  "is-main": true,
-)
+pkgtype(kind: "executable")

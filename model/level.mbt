@@ -1,16 +1,16 @@
 ///|
-let counter : Ref[Int] = @ref.new(10000)
+let counter : Ref[Int32] = Ref(10000)
 
 ///|
 const MAX_SIZE = 30
 
 ///|
 fn closed_space_openings() -> SpaceOpenings {
-  { top: None, right: None, bottom: None, left: None }
+  { top: None, right: None, bottom: None, left: None, }
 }
 
 ///|
-fn clamp_opening(opening : SpaceOpening?, limit : Int) -> SpaceOpening? {
+fn clamp_opening(opening : SpaceOpening?, limit : Int32) -> SpaceOpening? {
   match opening {
     Some(value) if value.offset >= 0 && value.offset < limit => Some(value)
     _ => None
@@ -18,16 +18,16 @@ fn clamp_opening(opening : SpaceOpening?, limit : Int) -> SpaceOpening? {
 }
 
 ///|
-fn default_space(width? : Int = 6, height? : Int = 6) -> Space {
-  { width, height, openings: closed_space_openings(), boxes: [], targets: [] }
+fn default_space(width~ : Int32 = 6, height~ : Int32 = 6) -> Space {
+  { width, height, openings: closed_space_openings(), boxes: [], targets: [], }
 }
 
 ///|
 pub fn make_space_level(
-  id : Int,
+  id : Int32,
   name : String,
   description : String,
-  root_space : Int,
+  root_space : Int32,
   player_start : LocatedPosition,
   spaces : Array[Space],
 ) -> Level {
@@ -46,7 +46,7 @@ pub fn make_space_level(
     playerStart: if player_start.space == safe_root {
       player_start.pos
     } else {
-      { x: 0, y: 0 }
+      { x: 0, y: 0, }
     },
     rootSpace: safe_root,
     playerStartLoc: player_start,
@@ -58,11 +58,11 @@ pub fn make_space_level(
 
 ///|
 pub fn make_single_space_level(
-  id : Int,
+  id : Int32,
   name : String,
   description : String,
-  width : Int,
-  height : Int,
+  width : Int32,
+  height : Int32,
   player_start : Position,
   boxes : Array[Box],
   targets : Array[Target],
@@ -74,7 +74,7 @@ pub fn make_single_space_level(
     boxes,
     targets,
   }
-  make_space_level(id, name, description, 0, { space: 0, pos: player_start }, [
+  make_space_level(id, name, description, 0, { space: 0, pos: player_start, }, [
     root_space,
   ])
 }
@@ -90,8 +90,8 @@ fn clamp_position_to_space(space : Space, pos : Position) -> Position {
 ///|
 fn clamp_openings(
   openings : SpaceOpenings,
-  width : Int,
-  height : Int,
+  width : Int32,
+  height : Int32,
 ) -> SpaceOpenings {
   {
     top: clamp_opening(openings.top, width),
@@ -102,7 +102,7 @@ fn clamp_openings(
 }
 
 ///|
-fn shift_insert(pos : Int, threshold : Int) -> Int {
+fn shift_insert(pos : Int32, threshold : Int32) -> Int32 {
   if pos >= threshold {
     pos + 1
   } else {
@@ -111,7 +111,7 @@ fn shift_insert(pos : Int, threshold : Int) -> Int {
 }
 
 ///|
-fn shift_delete(pos : Int, threshold : Int) -> Int {
+fn shift_delete(pos : Int32, threshold : Int32) -> Int32 {
   if pos > threshold {
     pos - 1
   } else {
@@ -123,7 +123,7 @@ fn shift_delete(pos : Int, threshold : Int) -> Int {
 fn openings_after_insert(
   openings : SpaceOpenings,
   axis : Dim,
-  threshold : Int,
+  threshold : Int32,
 ) -> SpaceOpenings {
   match axis {
     X =>
@@ -157,7 +157,7 @@ fn openings_after_insert(
 fn openings_after_delete(
   openings : SpaceOpenings,
   axis : Dim,
-  index : Int,
+  index : Int32,
 ) -> SpaceOpenings {
   match axis {
     X =>
@@ -166,13 +166,13 @@ fn openings_after_delete(
         top: match openings.top {
           Some(value) if value.offset == index => None
           Some(value) =>
-            Some({ ..value, offset: shift_delete(value.offset, index) })
+            Some({ ..value, offset: shift_delete(value.offset, index), })
           None => None
         },
         bottom: match openings.bottom {
           Some(value) if value.offset == index => None
           Some(value) =>
-            Some({ ..value, offset: shift_delete(value.offset, index) })
+            Some({ ..value, offset: shift_delete(value.offset, index), })
           None => None
         },
       }
@@ -182,13 +182,13 @@ fn openings_after_delete(
         right: match openings.right {
           Some(value) if value.offset == index => None
           Some(value) =>
-            Some({ ..value, offset: shift_delete(value.offset, index) })
+            Some({ ..value, offset: shift_delete(value.offset, index), })
           None => None
         },
         left: match openings.left {
           Some(value) if value.offset == index => None
           Some(value) =>
-            Some({ ..value, offset: shift_delete(value.offset, index) })
+            Some({ ..value, offset: shift_delete(value.offset, index), })
           None => None
         },
       }
@@ -198,9 +198,9 @@ fn openings_after_delete(
 ///|
 fn sync_space(
   level : Level,
-  space_id : Int,
+  space_id : Int32,
   space : Space,
-  player_start_loc? : LocatedPosition = level.playerStartLoc,
+  player_start_loc~ : LocatedPosition = level.playerStartLoc,
 ) -> Level {
   guard space_id >= 0 && space_id < level.spaces.length() else { return level }
   let spaces = level.spaces.copy()
@@ -243,7 +243,7 @@ pub fn Level::new_level() -> Level {
     "New Level",
     "Description",
     0,
-    { space: 0, pos: { x: 1, y: 1 } },
+    { space: 0, pos: { x: 1, y: 1, }, },
     [
       {
         width: 8,
@@ -257,10 +257,11 @@ pub fn Level::new_level() -> Level {
 }
 
 ///|
+#derive(Eq)
 pub(all) enum Dim {
   X
   Y
-} derive(Eq)
+}
 
 ///|
 pub fn[T] Dim::run(dim : Dim, x : T, y : T) -> T {
@@ -271,7 +272,7 @@ pub fn[T] Dim::run(dim : Dim, x : T, y : T) -> T {
 }
 
 ///|
-pub fn Level::space_count(level : Level) -> Int {
+pub fn Level::space_count(level : Level) -> Int32 {
   level.spaces.length()
 }
 
@@ -285,9 +286,9 @@ pub fn Level::add_space(level : Level) -> Level {
 ///|
 pub fn Level::resize_space(
   level : Level,
-  space_id : Int,
+  space_id : Int32,
   dim : Dim,
-  val : Int,
+  val : Int32,
 ) -> Level {
   guard space_id >= 0 && space_id < level.spaces.length() else { return level }
   let v = @cmp.maximum(3, @cmp.minimum(MAX_SIZE, val))
@@ -300,12 +301,12 @@ pub fn Level::resize_space(
       X if level.playerStartLoc.pos.x >= v =>
         {
           ..level.playerStartLoc,
-          pos: { x: v - 1, y: level.playerStartLoc.pos.y },
+          pos: { x: v - 1, y: level.playerStartLoc.pos.y, },
         }
       Y if level.playerStartLoc.pos.y >= v =>
         {
           ..level.playerStartLoc,
-          pos: { x: level.playerStartLoc.pos.x, y: v - 1 },
+          pos: { x: level.playerStartLoc.pos.x, y: v - 1, },
         }
       _ => level.playerStartLoc
     }
@@ -327,23 +328,23 @@ pub fn Level::resize_space(
 }
 
 ///|
-pub fn Level::resize_level(level : Level, dim : Dim, val : Int) -> Level {
+pub fn Level::resize_level(level : Level, dim : Dim, val : Int32) -> Level {
   Level::resize_space(level, level.rootSpace, dim, val)
 }
 
 ///|
 pub fn Level::insert_space_grid(
   level : Level,
-  space_id : Int,
+  space_id : Int32,
   axis : Dim,
-  offset : Int,
+  offset : Int32,
 ) -> Level {
   guard space_id >= 0 && space_id < level.spaces.length() else { return level }
   let space = level.spaces[space_id]
   let player = if level.playerStartLoc.space == space_id {
     level.playerStartLoc.pos
   } else {
-    { x: 0, y: 0 }
+    { x: 0, y: 0, }
   }
   let threshold = axis.run(player.x + offset, player.y + offset)
   guard !axis.run(space.width >= MAX_SIZE, space.height >= MAX_SIZE) else {
@@ -367,7 +368,7 @@ pub fn Level::insert_space_grid(
     if offset == 0 {
       {
         ..level.playerStartLoc,
-        pos: axis.run({ x: player.x + 1, y: player.y }, {
+        pos: axis.run({ x: player.x + 1, y: player.y, }, {
           x: player.x,
           y: player.y + 1,
         }),
@@ -393,14 +394,14 @@ pub fn Level::insert_space_grid(
 }
 
 ///|
-pub fn Level::insert_grid(level : Level, axis : Dim, offset : Int) -> Level {
+pub fn Level::insert_grid(level : Level, axis : Dim, offset : Int32) -> Level {
   Level::insert_space_grid(level, level.rootSpace, axis, offset)
 }
 
 ///|
 pub fn Level::delete_space_grid(
   level : Level,
-  space_id : Int,
+  space_id : Int32,
   axis : Dim,
 ) -> Level {
   guard space_id >= 0 && space_id < level.spaces.length() else { return level }
@@ -408,7 +409,7 @@ pub fn Level::delete_space_grid(
   let player = if level.playerStartLoc.space == space_id {
     level.playerStartLoc.pos
   } else {
-    { x: 0, y: 0 }
+    { x: 0, y: 0, }
   }
   let index = axis.run(player.x, player.y)
   let max = axis.run(space.width - 1, space.height - 1)
@@ -416,25 +417,25 @@ pub fn Level::delete_space_grid(
   let should_keep = (pos : Position) => axis.run(pos.x != index, pos.y != index)
   let shift = (pos : Position) => {
     match axis {
-      X if pos.x > index => { x: pos.x - 1, y: pos.y }
-      Y if pos.y > index => { x: pos.x, y: pos.y - 1 }
+      X if pos.x > index => { x: pos.x - 1, y: pos.y, }
+      Y if pos.y > index => { x: pos.x, y: pos.y - 1, }
       _ => pos
     }
   }
   let boxes = space.boxes
     .filter(b => should_keep(b.position))
-    .map(b => { ..b, position: shift(b.position) })
+    .map(b => { ..b, position: shift(b.position), })
   let targets = space.targets
     .filter(t => should_keep(t.position))
-    .map(t => { ..t, position: shift(t.position) })
+    .map(t => { ..t, position: shift(t.position), })
   let next_player = if level.playerStartLoc.space == space_id {
     {
       ..level.playerStartLoc,
       pos: match axis {
         X if player.x == max - 1 || player.x > index =>
-          { x: player.x - 1, y: player.y }
+          { x: player.x - 1, y: player.y, }
         Y if player.y == max - 1 || player.y > index =>
-          { x: player.x, y: player.y - 1 }
+          { x: player.x, y: player.y - 1, }
         _ => player
       },
     }
@@ -463,17 +464,17 @@ pub fn Level::delete_grid(level : Level, axis : Dim) -> Level {
 ///|
 pub fn Level::set_space_opening(
   level : Level,
-  space_id : Int,
+  space_id : Int32,
   side : SpaceSide,
   value : SpaceOpening?,
 ) -> Level {
   guard space_id >= 0 && space_id < level.spaces.length() else { return level }
   let space = level.spaces[space_id]
   let openings = match side {
-    TopSide => { ..space.openings, top: value }
-    RightSide => { ..space.openings, right: value }
-    BottomSide => { ..space.openings, bottom: value }
-    LeftSide => { ..space.openings, left: value }
+    TopSide => { ..space.openings, top: value, }
+    RightSide => { ..space.openings, right: value, }
+    BottomSide => { ..space.openings, bottom: value, }
+    LeftSide => { ..space.openings, left: value, }
   }
   sync_space(level, space_id, { ..space, openings, })
 }
@@ -481,7 +482,7 @@ pub fn Level::set_space_opening(
 ///|
 pub fn Level::update_space_cell(
   level : Level,
-  space_id : Int,
+  space_id : Int32,
   pos : Position,
   tool : Tool,
   selected_piece : EntityKind,
@@ -506,7 +507,7 @@ pub fn Level::update_space_cell(
     WallTool => {
       let boxes = space.boxes.filter(b => b.position != pos)
       if boxes.length() == space.boxes.length() {
-        boxes.push({ id: "box_\{pos.x}_\{pos.y}", kind: Wall, position: pos })
+        boxes.push({ id: "box_\{pos.x}_\{pos.y}", kind: Wall, position: pos, })
       }
       sync_space(level, space_id, { ..space, boxes, })
     }
@@ -543,8 +544,7 @@ pub fn Level::update_cell(
 
 ///|
 pub fn save_level(level : Level) -> String {
-  let json = level.to_json()
-  json.stringify()
+  @json.to_json(level).stringify()
 }
 
 ///|

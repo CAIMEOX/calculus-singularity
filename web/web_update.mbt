@@ -5,16 +5,16 @@ const KEYDOWN_DEDUP_MS = 48
 fn stamp_keydown(
   model : AppModel,
   keyboard : @common.Keyboard,
-  now : Int,
+  now : Int32,
 ) -> AppModel {
-  { ..model, lastHandledKey: Some(keyboard.key()), lastHandledKeyAt: now }
+  { ..model, lastHandledKey: Some(keyboard.key()), lastHandledKeyAt: now, }
 }
 
 ///|
 fn is_duplicate_keydown(
   model : AppModel,
   keyboard : @common.Keyboard,
-  now : Int,
+  now : Int32,
 ) -> Bool {
   guard !keyboard.repeat() else { return true }
   match model.lastHandledKey {
@@ -36,13 +36,13 @@ fn handle_play_keydown(
     model
   } else if model.showLevelComplete {
     if keyboard.key() == "Escape" {
-      { ..stamp_keydown(model, keyboard, now), showLevelComplete: false }
+      { ..stamp_keydown(model, keyboard, now), showLevelComplete: false, }
     } else {
       stamp_keydown(model, keyboard, now)
     }
   } else if model.showHelp {
     if keyboard.key() == "Escape" {
-      { ..stamp_keydown(model, keyboard, now), showHelp: false }
+      { ..stamp_keydown(model, keyboard, now), showHelp: false, }
     } else {
       stamp_keydown(model, keyboard, now)
     }
@@ -56,10 +56,10 @@ fn handle_play_keydown(
       model.showBackups,
     )
     match action {
-      CloseBackups if model.showBackups => { ..model, showBackups: false }
+      CloseBackups if model.showBackups => { ..model, showBackups: false, }
       Undo => with_live_game(model, undo(model.gameModel))
       Reset => with_live_game(model, reset_level(current_level(model)))
-      OpenBackups => { ..model, showBackups: true }
+      OpenBackups => { ..model, showBackups: true, }
       OpenMenu =>
         {
           ..model,
@@ -91,18 +91,18 @@ fn handle_keydown(model : AppModel, keyboard : @common.Keyboard) -> AppModel {
 fn replay_tick(model : AppModel) -> AppModel {
   guard model.isPlaying else { model }
   let max_steps = live_move_count(model)
-  guard max_steps > 0 else { { ..model, isPlaying: false } }
+  guard max_steps > 0 else { { ..model, isPlaying: false, } }
   match model.historyIndex {
-    None => { ..model, historyIndex: Some(0), isPlaying: true }
+    None => { ..model, historyIndex: Some(0), isPlaying: true, }
     Some(step) if step + 1 < max_steps =>
-      { ..model, historyIndex: Some(step + 1), isPlaying: true }
-    Some(_) => { ..model, historyIndex: None, isPlaying: false }
+      { ..model, historyIndex: Some(step + 1), isPlaying: true, }
+    Some(_) => { ..model, historyIndex: None, isPlaying: false, }
   }
 }
 
 ///|
 fn notice_dismiss_cmd(
-  dispatch : @rabbita.Dispatch[AppMsg],
+  dispatch : @rabbita.Emit[AppMsg],
   model : AppModel,
 ) -> @rabbita.Cmd {
   match model.notice {
@@ -113,11 +113,11 @@ fn notice_dismiss_cmd(
 
 ///|
 fn show_notice(
-  dispatch : @rabbita.Dispatch[AppMsg],
+  dispatch : @rabbita.Emit[AppMsg],
   model : AppModel,
   tone : NoticeTone,
   text : String,
-  extra_cmd? : @rabbita.Cmd = @rabbita.none,
+  extra_cmd~ : @rabbita.Cmd = @rabbita.none,
 ) -> (@rabbita.Cmd, AppModel) {
   let next = set_notice(model, tone, text)
   with_cmd(
@@ -128,7 +128,7 @@ fn show_notice(
 
 ///|
 fn import_replay(
-  dispatch : @rabbita.Dispatch[AppMsg],
+  dispatch : @rabbita.Emit[AppMsg],
   model : AppModel,
   text : String,
 ) -> (@rabbita.Cmd, AppModel) {
@@ -173,7 +173,7 @@ fn import_replay(
 
 ///|
 fn import_level(
-  dispatch : @rabbita.Dispatch[AppMsg],
+  dispatch : @rabbita.Emit[AppMsg],
   model : AppModel,
   text : String,
 ) -> (@rabbita.Cmd, AppModel) {
@@ -215,8 +215,7 @@ fn finalize_update(
   } else {
     next
   }
-  let persist_cmd = if solved_count(prev.solvedLevels) !=
-    solved_count(next.solvedLevels) {
+  let persist_cmd = if prev.solvedLevels.length() != next.solvedLevels.length() {
     persist_completed_levels(next.solvedLevels)
   } else {
     @rabbita.none
@@ -247,11 +246,11 @@ fn finalize_update(
 
 ///|
 fn app_update(
-  dispatch : @rabbita.Dispatch[AppMsg],
-  msg : AppMsg,
   model : AppModel,
-) -> (@rabbita.Cmd, AppModel) {
-  finalize_update(
+  msg : AppMsg,
+  dispatch : @rabbita.Emit[AppMsg],
+) -> (AppModel, @rabbita.Cmd) {
+  let (cmd, next) = finalize_update(
     model,
     match msg {
       RouteChanged(url) => no_cmd(route_model(model, url))
@@ -300,9 +299,9 @@ fn app_update(
             showLevelComplete: false,
           }),
         )
-      ToggleDarkMode => no_cmd({ ..model, darkMode: !model.darkMode })
+      ToggleDarkMode => no_cmd({ ..model, darkMode: !model.darkMode, })
       DismissNotice(notice_id) => no_cmd(dismiss_notice(model, notice_id))
-      SetHoveredBox(box_id) => no_cmd({ ..model, hoveredBoxId: box_id })
+      SetHoveredBox(box_id) => no_cmd({ ..model, hoveredBoxId: box_id, })
       ViewportChanged(viewport) => no_cmd({ ..model, viewport, })
       KeyDown(keyboard) => no_cmd(handle_keydown(model, keyboard))
       CreateBackup =>
@@ -319,8 +318,8 @@ fn app_update(
             showBackups: false,
           }),
         )
-      OpenBackups => no_cmd({ ..model, showBackups: true, showHelp: false })
-      CloseBackups => no_cmd({ ..model, showBackups: false })
+      OpenBackups => no_cmd({ ..model, showBackups: true, showHelp: false, })
+      CloseBackups => no_cmd({ ..model, showBackups: false, })
       OpenHelp =>
         no_cmd({
           ..model,
@@ -329,8 +328,8 @@ fn app_update(
           showLevelComplete: false,
           isPlaying: false,
         })
-      CloseHelp => no_cmd({ ..model, showHelp: false })
-      CloseLevelComplete => no_cmd({ ..model, showLevelComplete: false })
+      CloseHelp => no_cmd({ ..model, showHelp: false, })
+      CloseLevelComplete => no_cmd({ ..model, showLevelComplete: false, })
       AdvanceToNextLevel =>
         match next_campaign_level(model) {
           Some(level) =>
@@ -389,23 +388,23 @@ fn app_update(
         show_notice(dispatch, model, Error, "Replay import failed: \{err}")
       ReplayToStart =>
         if live_move_count(model) > 0 {
-          no_cmd({ ..model, historyIndex: Some(0), isPlaying: false })
+          no_cmd({ ..model, historyIndex: Some(0), isPlaying: false, })
         } else {
           no_cmd(model)
         }
       ReplaySeek(value) => no_cmd(replay_seek(model, value))
       ReplayStepPrev => no_cmd(replay_step_prev(model))
       ReplayStepNext => no_cmd(replay_step_next(model))
-      ReplayToLive => no_cmd({ ..model, historyIndex: None, isPlaying: false })
+      ReplayToLive => no_cmd({ ..model, historyIndex: None, isPlaying: false, })
       ToggleReplay =>
         if live_move_count(model) == 0 {
           no_cmd(model)
         } else if model.isPlaying {
-          no_cmd({ ..model, isPlaying: false })
+          no_cmd({ ..model, isPlaying: false, })
         } else if model.historyIndex is None {
-          no_cmd({ ..model, historyIndex: Some(0), isPlaying: true })
+          no_cmd({ ..model, historyIndex: Some(0), isPlaying: true, })
         } else {
-          no_cmd({ ..model, isPlaying: true })
+          no_cmd({ ..model, isPlaying: true, })
         }
       ReplayTick => no_cmd(replay_tick(model))
       AnimationFrame(timestamp) =>
@@ -428,7 +427,7 @@ fn app_update(
         no_cmd(
           clear_notice({
             ..model,
-            editor: { ..model.editor, activeSpace: space_id },
+            editor: { ..model.editor, activeSpace: space_id, },
           }),
         )
       EditorAddSpace => {
@@ -476,7 +475,7 @@ fn app_update(
               level,
               editor_space_id(model.editor),
               side,
-              updated_opening(current, via_portal=value.trim().to_string()),
+              updated_opening(current, via_portal=value.trim().to_owned()),
             )
           }),
         )
@@ -511,7 +510,7 @@ fn app_update(
           }),
         )
       EditorSetTool(tool) =>
-        no_cmd(clear_notice({ ..model, editor: { ..model.editor, tool, } }))
+        no_cmd(clear_notice({ ..model, editor: { ..model.editor, tool, }, }))
       EditorSetBuilder(value) => {
         let builder = editor_builder_from_value(value)
         let formula_text = if builder_supports_formula_input(builder) {
@@ -526,7 +525,7 @@ fn app_update(
         no_cmd(
           clear_notice({
             ..model,
-            editor: { ..model.editor, builder, formulaText: formula_text },
+            editor: { ..model.editor, builder, formulaText: formula_text, },
           }),
         )
       }
@@ -534,21 +533,21 @@ fn app_update(
         no_cmd(
           clear_notice({
             ..model,
-            editor: { ..model.editor, atomName: atom_name },
+            editor: { ..model.editor, atomName: atom_name, },
           }),
         )
       EditorSetSpaceIndex(space_index_text) =>
         no_cmd(
           clear_notice({
             ..model,
-            editor: { ..model.editor, spaceIndexText: space_index_text },
+            editor: { ..model.editor, spaceIndexText: space_index_text, },
           }),
         )
       EditorSetFormulaText(formula_text) =>
         no_cmd(
           clear_notice({
             ..model,
-            editor: { ..model.editor, formulaText: formula_text },
+            editor: { ..model.editor, formulaText: formula_text, },
           }),
         )
       EditorApplyCell(pos) =>
@@ -589,7 +588,7 @@ fn app_update(
         let share_code = save_shared_level(model.editor.level)
         let share_url = share_absolute_url(model, share_code)
         with_cmd(
-          clear_notice({ ..model, shareCode: Some(share_code) }),
+          clear_notice({ ..model, shareCode: Some(share_code), }),
           @clipboard.copy(Text(share_url), copied=dispatch(ShareLinkCopied), failed=err => {
             dispatch(ShareLinkCopyFailed(err))
           }),
@@ -611,7 +610,7 @@ fn app_update(
         )
         show_notice(
           dispatch,
-          { ..model, customLevels: custom_levels, shareCode: None },
+          { ..model, customLevels: custom_levels, shareCode: None, },
           Success,
           "Saved to custom levels.",
           extra_cmd=persist_saved_levels(custom_levels),
@@ -621,7 +620,7 @@ fn app_update(
         let custom_levels = delete_custom_level(model.customLevels, level_id)
         show_notice(
           dispatch,
-          { ..model, customLevels: custom_levels },
+          { ..model, customLevels: custom_levels, },
           Success,
           "Custom level deleted.",
           extra_cmd=persist_saved_levels(custom_levels),
@@ -650,15 +649,30 @@ fn app_update(
         show_notice(dispatch, model, Error, "Level import failed: \{err}")
     },
   )
+  (next, cmd)
 }
 
 ///|
 fn app_subscriptions(
-  dispatch : @rabbita.Dispatch[AppMsg],
   model : AppModel,
+  dispatch : @rabbita.Emit[AppMsg],
 ) -> @sub.Sub {
   let subs : Array[@sub.Sub] = [
-    @sub.on_resize(dispatch.map(viewport => ViewportChanged(viewport))),
+    @sub.on_url_changed(dispatch.map(url => RouteChanged(url))),
+    @sub.on_url_request(request => {
+      match request {
+        Internal(url) => @nav.push_url(internal_route_url(url))
+        External(url) => @nav.load(url)
+      }
+    }),
+    @sub.on_resize(
+      dispatch.map(viewport => {
+        ViewportChanged({
+          width: viewport.width.to_int(),
+          height: viewport.height.to_int(),
+        })
+      }),
+    ),
   ]
   if model.viewMode == Play {
     subs.push(@sub.on_key_down(dispatch.map(keyboard => KeyDown(keyboard))))

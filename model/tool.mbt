@@ -1,11 +1,12 @@
 ///|
+#derive(Eq)
 pub(all) enum Tool {
   WallTool = 0
   Player
   Target
   Box
   Eraser
-} derive(Eq)
+}
 
 ///|
 fn snapshot_targets(snapshot : Snapshot) -> Array[Target] {
@@ -26,17 +27,17 @@ fn space_snapshot_targets(space : SpaceSnapshot) -> Array[Target] {
 }
 
 ///|
-pub fn model_level_id(model : GameModel) -> Int {
+pub fn model_level_id(model : GameModel) -> Int32 {
   model.snapshot.levelId
 }
 
 ///|
-pub fn model_width(model : GameModel) -> Int {
+pub fn model_width(model : GameModel) -> Int32 {
   model.snapshot.width
 }
 
 ///|
-pub fn model_height(model : GameModel) -> Int {
+pub fn model_height(model : GameModel) -> Int32 {
   model.snapshot.height
 }
 
@@ -46,17 +47,17 @@ pub fn model_player(model : GameModel) -> Position {
 }
 
 ///|
-pub fn model_player_space(model : GameModel) -> Int {
+pub fn model_player_space(model : GameModel) -> Int32 {
   snapshot_active_space_id(model.snapshot)
 }
 
 ///|
-pub fn model_player_nesting_depth(model : GameModel) -> Int {
+pub fn model_player_nesting_depth(model : GameModel) -> Int32 {
   model.snapshot.playerLoc.viewTrail.length()
 }
 
 ///|
-pub fn model_space(model : GameModel, space_id : Int) -> Space? {
+pub fn model_space(model : GameModel, space_id : Int32) -> Space? {
   if space_id >= 0 && space_id < model.snapshot.spaces.length() {
     let space = model.snapshot.spaces[space_id]
     Some({
@@ -72,7 +73,7 @@ pub fn model_space(model : GameModel, space_id : Int) -> Space? {
 }
 
 ///|
-pub fn model_space_player(model : GameModel, space_id : Int) -> Position? {
+pub fn model_space_player(model : GameModel, space_id : Int32) -> Position? {
   if model_player_space(model) == space_id {
     Some(model.snapshot.playerLoc.pos)
   } else {
@@ -81,7 +82,17 @@ pub fn model_space_player(model : GameModel, space_id : Int) -> Position? {
 }
 
 ///|
-pub fn model_parent_space(model : GameModel, child_space : Int) -> Int? {
+fn portal_host_position(snapshot : Snapshot, portal : PortalSpec) -> Position? {
+  for box in snapshot.spaces[portal.parentSpace].boxes {
+    if box.id == portal.hostBoxId {
+      return Some(box.position)
+    }
+  }
+  None
+}
+
+///|
+pub fn model_parent_space(model : GameModel, child_space : Int32) -> Int32? {
   if child_space == model_player_space(model) &&
     model.snapshot.playerLoc.viewTrail.length() > 0 {
     let portal_id = model.snapshot.playerLoc.viewTrail[model.snapshot.playerLoc.viewTrail.length() -
@@ -90,6 +101,11 @@ pub fn model_parent_space(model : GameModel, child_space : Int) -> Int? {
       Some(portal) if child_space == portal.childSpace =>
         return Some(portal.parentSpace)
       _ => ()
+    }
+  }
+  for portal in model.snapshot.portals {
+    if portal.childSpace == child_space {
+      return Some(portal.parentSpace)
     }
   }
   for parent_space in 0..<model.snapshot.spaces.length() {
@@ -106,16 +122,24 @@ pub fn model_parent_space(model : GameModel, child_space : Int) -> Int? {
 ///|
 pub fn model_player_host_position(model : GameModel) -> Position? {
   if model.snapshot.playerLoc.viewTrail.length() == 0 {
+    let current_space = model_player_space(model)
+    for portal in model.snapshot.portals {
+      if portal.childSpace == current_space {
+        match portal_host_position(model.snapshot, portal) {
+          Some(pos) => return Some(pos)
+          None => ()
+        }
+      }
+    }
     None
   } else {
     let portal_id = model.snapshot.playerLoc.viewTrail[model.snapshot.playerLoc.viewTrail.length() -
       1]
     match find_portal(model.snapshot.portals, portal_id) {
       Some(portal) if model_player_space(model) == portal.childSpace =>
-        for box in model.snapshot.spaces[portal.parentSpace].boxes {
-          if box.id == portal.hostBoxId {
-            return Some(box.position)
-          }
+        match portal_host_position(model.snapshot, portal) {
+          Some(pos) => return Some(pos)
+          None => ()
         }
       _ => ()
     }
@@ -124,7 +148,7 @@ pub fn model_player_host_position(model : GameModel) -> Position? {
 }
 
 ///|
-pub fn model_space_view(model : GameModel, space_id : Int) -> GameModel? {
+pub fn model_space_view(model : GameModel, space_id : Int32) -> GameModel? {
   if space_id >= 0 && space_id < model.snapshot.spaces.length() {
     let space = model.snapshot.spaces[space_id]
     Some({
@@ -135,7 +159,7 @@ pub fn model_space_view(model : GameModel, space_id : Int) -> GameModel? {
         height: space.height,
         player: match model_space_player(model, space_id) {
           Some(pos) => pos
-          None => { x: 0, y: 0 }
+          None => { x: 0, y: 0, }
         },
         boxes: space.boxes,
         targets: space.targets,
@@ -147,7 +171,7 @@ pub fn model_space_view(model : GameModel, space_id : Int) -> GameModel? {
 }
 
 ///|
-pub fn model_box_space(model : GameModel, box_id : String) -> Int? {
+pub fn model_box_space(model : GameModel, box_id : String) -> Int32? {
   for space_id in 0..<model.snapshot.spaces.length() {
     for box in model.snapshot.spaces[space_id].boxes {
       if box.id == box_id {
@@ -159,7 +183,7 @@ pub fn model_box_space(model : GameModel, box_id : String) -> Int? {
 }
 
 ///|
-pub fn model_move_count(model : GameModel) -> Int {
+pub fn model_move_count(model : GameModel) -> Int32 {
   model.snapshot.moveCount
 }
 
@@ -192,7 +216,7 @@ pub fn model_to_level(model : GameModel, template : Level) -> Level {
     template.name,
     template.description,
     template.rootSpace,
-    { space: model_player_space(model), pos: model.snapshot.playerLoc.pos },
+    { space: model_player_space(model), pos: model.snapshot.playerLoc.pos, },
     spaces,
   )
 }
@@ -208,31 +232,31 @@ pub fn rev_backup(model : GameModel) -> Array[Backup] {
 }
 
 ///|
-pub fn backup_timestamp(backup : Backup) -> Int {
+pub fn backup_timestamp(backup : Backup) -> Int32 {
   backup.timestamp
 }
 
 ///|
-pub fn backup_width(backup : Backup) -> Int {
+pub fn backup_width(backup : Backup) -> Int32 {
   backup.model.width
 }
 
 ///|
-pub fn backup_height(backup : Backup) -> Int {
+pub fn backup_height(backup : Backup) -> Int32 {
   backup.model.height
 }
 
 ///|
-pub fn backup_move_count(backup : Backup) -> Int {
+pub fn backup_move_count(backup : Backup) -> Int32 {
   backup.model.moveCount
 }
 
 ///|
-pub fn index_history(model : GameModel, index : Int) -> GameModel {
+pub fn index_history(model : GameModel, index : Int32) -> GameModel {
   let snapshot = model.history.unsafe_nth(model.history.length() - index - 1)
   {
-    snapshot: { ..snapshot, inputHistory: empty() },
-    history: empty(),
-    backups: empty(),
+    snapshot: { ..snapshot, inputHistory: List([]), },
+    history: List([]),
+    backups: List([]),
   }
 }

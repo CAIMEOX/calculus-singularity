@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "username/temp_moon/cmd/main"
+package "CAIMEOX/singularity/cmd/main"
 
 // Values
 
@@ -10,4 +10,3 @@ package "username/temp_moon/cmd/main"
 // Type aliases
 
 // Traits
-

@@ -33,7 +33,7 @@ fn share_opening_from_json(json : Json) -> SpaceOpening?? {
     [offset, String(via_portal)] =>
       match share_int(offset) {
         Some(number) if number >= 0 =>
-          Some(Some({ offset: number, viaPortal: via_portal }))
+          Some(Some({ offset: number, viaPortal: via_portal, }))
         _ => None
       }
     _ => None
@@ -52,7 +52,7 @@ fn share_openings_from_json(json : Json) -> SpaceOpenings? {
           share_opening_from_json(left),
         ) {
         (Some(top), Some(right), Some(bottom), Some(left)) =>
-          Some({ top, right, bottom, left })
+          Some({ top, right, bottom, left, })
         _ => None
       }
     _ => None
@@ -198,7 +198,7 @@ fn share_level_json(level : Level) -> Json {
 }
 
 ///|
-fn share_int(json : Json) -> Int? {
+fn share_int(json : Json) -> Int32? {
   match json {
     Number(value, ..) if value == value.to_int().to_double() =>
       Some(value.to_int())
@@ -207,12 +207,12 @@ fn share_int(json : Json) -> Int? {
 }
 
 ///|
-fn share_box_from_json(index : Int, json : Json) -> Box? {
+fn share_box_from_json(index : Int32, json : Json) -> Box? {
   match json {
     [x, y, kind_json] =>
       match (share_int(x), share_int(y), share_entity_from_json(kind_json)) {
         (Some(px), Some(py), Some(kind)) =>
-          Some({ id: "box_\{index}", kind, position: { x: px, y: py } })
+          Some({ id: "box_\{index}", kind, position: { x: px, y: py, }, })
         _ => None
       }
     _ => None
@@ -220,14 +220,14 @@ fn share_box_from_json(index : Int, json : Json) -> Box? {
 }
 
 ///|
-fn share_target_from_json(index : Int, json : Json) -> Target? {
+fn share_target_from_json(index : Int32, json : Json) -> Target? {
   match json {
     [x, y, Null] =>
       match (share_int(x), share_int(y)) {
         (Some(px), Some(py)) =>
           Some({
             id: "target_\{index}",
-            position: { x: px, y: py },
+            position: { x: px, y: py, },
             requiredKind: None,
           })
         _ => None
@@ -237,7 +237,7 @@ fn share_target_from_json(index : Int, json : Json) -> Target? {
         (Some(px), Some(py), Some(kind)) =>
           Some({
             id: "target_\{index}",
-            position: { x: px, y: py },
+            position: { x: px, y: py, },
             requiredKind: Some(kind),
           })
         _ => None
@@ -290,7 +290,7 @@ fn share_space_from_json(json : Json) -> Space? {
           share_targets_from_json(target_jsons),
         ) {
         (Some(width), Some(height), Some(openings), Some(boxes), Some(targets)) =>
-          Some({ width, height, openings, boxes, targets })
+          Some({ width, height, openings, boxes, targets, })
         _ => None
       }
     _ => None
@@ -342,7 +342,7 @@ fn share_level_from_json(json : Json) -> Level? {
               name,
               description,
               root_space,
-              { space: player_space, pos: { x: player_x, y: player_y } },
+              { space: player_space, pos: { x: player_x, y: player_y, }, },
               spaces,
             ),
           )

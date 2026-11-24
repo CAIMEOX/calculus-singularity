@@ -1,14 +1,14 @@
 ///|
 priv struct SpaceThumbnail {
-  width : Int
-  height : Int
+  width : Int32
+  height : Int32
   boxes : Array[Box]
   targets : Array[Target]
   player : Position?
 }
 
 ///|
-fn level_space_thumbnail(level : Level, space_id : Int) -> SpaceThumbnail? {
+fn level_space_thumbnail(level : Level, space_id : Int32) -> SpaceThumbnail? {
   if space_id >= 0 && space_id < level.spaces.length() {
     let space = level.spaces[space_id]
     Some({
@@ -28,7 +28,7 @@ fn level_space_thumbnail(level : Level, space_id : Int) -> SpaceThumbnail? {
 }
 
 ///|
-fn model_space_thumbnail(game : GameModel, space_id : Int) -> SpaceThumbnail? {
+fn model_space_thumbnail(game : GameModel, space_id : Int32) -> SpaceThumbnail? {
   match model_space(game, space_id) {
     Some(space) =>
       Some({
@@ -45,19 +45,24 @@ fn model_space_thumbnail(game : GameModel, space_id : Int) -> SpaceThumbnail? {
 ///|
 fn level_space_thumbnail_view(
   level : Level,
-  space_id : Int,
-  depth : Int,
+  space_id : Int32,
+  depth : Int32,
 ) -> @html.Html? {
   match level_space_thumbnail(level, space_id) {
     Some(thumbnail) => {
-      let nested_views : Map[Int, @html.Html] = {}
+      let nested_views : Map[Int32, @html.Html] = Map([])
       if depth > 0 {
         for box in thumbnail.boxes {
           match box.kind {
-            SpaceBox(child_space) if child_space != space_id =>
+            SpaceBox(child_space) =>
               if nested_views.get(child_space) is None {
+                let child_depth = if child_space == space_id {
+                  0
+                } else {
+                  depth - 1
+                }
                 match
-                  level_space_thumbnail_view(level, child_space, depth - 1) {
+                  level_space_thumbnail_view(level, child_space, child_depth) {
                   Some(view) => nested_views[child_space] = view
                   None => ()
                 }
@@ -75,18 +80,24 @@ fn level_space_thumbnail_view(
 ///|
 fn model_space_thumbnail_view(
   game : GameModel,
-  space_id : Int,
-  depth : Int,
+  space_id : Int32,
+  depth : Int32,
 ) -> @html.Html? {
   match model_space_thumbnail(game, space_id) {
     Some(thumbnail) => {
-      let nested_views : Map[Int, @html.Html] = {}
+      let nested_views : Map[Int32, @html.Html] = Map([])
       if depth > 0 {
         for box in thumbnail.boxes {
           match box.kind {
-            SpaceBox(child_space) if child_space != space_id =>
+            SpaceBox(child_space) =>
               if nested_views.get(child_space) is None {
-                match model_space_thumbnail_view(game, child_space, depth - 1) {
+                let child_depth = if child_space == space_id {
+                  0
+                } else {
+                  depth - 1
+                }
+                match
+                  model_space_thumbnail_view(game, child_space, child_depth) {
                   Some(view) => nested_views[child_space] = view
                   None => ()
                 }
@@ -102,7 +113,7 @@ fn model_space_thumbnail_view(
 }
 
 ///|
-fn entity_badge(kind : EntityKind, compact? : Bool = false) -> @html.Html {
+fn entity_badge(kind : EntityKind, compact~ : Bool = false) -> @html.Html {
   if compact {
     @html.span(class=entity_symbol_class(kind), entity_symbol(kind))
   } else {
@@ -126,7 +137,7 @@ fn entity_symbol(kind : EntityKind) -> String {
 }
 
 ///|
-fn formula_precedence(formula : Formula) -> Int {
+fn formula_precedence(formula : Formula) -> Int32 {
   match formula {
     Implication(_, _) => 10
     Or(_, _) => 20
@@ -137,7 +148,7 @@ fn formula_precedence(formula : Formula) -> Int {
 }
 
 ///|
-fn maybe_wrap(text : String, formula : Formula, outer_prec : Int) -> String {
+fn maybe_wrap(text : String, formula : Formula, outer_prec : Int32) -> String {
   if formula_precedence(formula) < outer_prec {
     "(\{text})"
   } else {
@@ -146,7 +157,7 @@ fn maybe_wrap(text : String, formula : Formula, outer_prec : Int) -> String {
 }
 
 ///|
-fn formula_text_prec(formula : Formula, outer_prec : Int) -> String {
+fn formula_text_prec(formula : Formula, outer_prec : Int32) -> String {
   match formula {
     Atom(name) => name
     Neg(inner) =>
@@ -248,9 +259,9 @@ fn space_thumb_cell_class(
 
 ///|
 fn render_space_thumbnail(
-  index : Int,
+  index : Int32,
   thumbnail : SpaceThumbnail,
-  nested_views? : Map[Int, @html.Html] = {},
+  nested_views~ : Map[Int32, @html.Html] = Map([]),
 ) -> @html.Html {
   let lookup = build_board_lookup(
     thumbnail.width,
@@ -261,7 +272,7 @@ fn render_space_thumbnail(
   let cells : Array[@html.Html] = []
   for y in 0..<thumbnail.height {
     for x in 0..<thumbnail.width {
-      let pos : Position = { x, y }
+      let pos : Position = { x, y, }
       let target = find_target_at(
         thumbnail.width,
         thumbnail.targets,
@@ -337,7 +348,7 @@ fn render_space_thumbnail(
 ///|
 fn compact_entity_view(
   kind : EntityKind,
-  thumbnail? : @html.Html? = None,
+  thumbnail~ : @html.Html? = None,
 ) -> @html.Html {
   match (kind, thumbnail) {
     (SpaceBox(_), Some(space_thumb)) => space_thumb

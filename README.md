@@ -19,6 +19,17 @@ Calculus Singularity 是一款把**逻辑证明**抽象成**推箱子解谜**的
   - `⊢` 符号后面的表示未完成的目标命题 (红色表示放置了错的盒子，绿色表示正确，白色表示空位)
 - BiliBili 视频演示: [一个受形式逻辑启发的小游戏](https://www.bilibili.com/video/BV1wTCJBaEjB)
 
+## 本地开发
+
+需要 MoonBit 工具链（已用 `moonc v0.10.21` 验证）、Node.js 20.x（20.19 起）或 22.12 及以上版本，以及 pnpm。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+默认地址是 [localhost:3000](http://localhost:3000)。`moon test` 运行测试。`pnpm build` 生成 `dist/`，可用 `pnpm preview` 预览。
+
 ## 技术特色
 
 - **Proof Engine in MoonBit**：全部规则（碰撞、合并、历史、关卡 DSL）由 Moonbit 编写，导出为 `cs.js` 供前端调用，保证推理过程可验证、可复现。

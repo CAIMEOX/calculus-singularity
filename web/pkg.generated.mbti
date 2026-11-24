@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "username/temp_moon/web"
+package "CAIMEOX/singularity/web"
 
 import {
   "moonbit-community/rabbita/cmd",
@@ -21,4 +21,3 @@ pub fn sync_dark_mode(Bool) -> @cmd.Cmd
 // Type aliases
 
 // Traits
-

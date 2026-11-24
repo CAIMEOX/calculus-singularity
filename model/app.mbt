@@ -10,6 +10,7 @@ pub fn key_to_direction(key : String) -> Direction? {
 }
 
 ///|
+#derive(Eq)
 pub(all) enum KeyAction {
   None
   Undo
@@ -17,7 +18,7 @@ pub(all) enum KeyAction {
   OpenBackups
   CloseBackups
   OpenMenu
-} derive(Eq)
+}
 
 ///|
 pub fn key_control_action(
@@ -49,7 +50,7 @@ pub fn key_control_action(
 fn apply_replay_inner(
   model : GameModel,
   moves : Array[Direction],
-  index : Int,
+  index : Int32,
 ) -> GameModel {
   if index >= moves.length() {
     model
@@ -64,20 +65,21 @@ pub fn apply_replay(level : Level, moves : Array[Direction]) -> GameModel {
 }
 
 ///|
+#derive(ToJson, @json.FromJson)
 pub(all) struct ReplayData {
-  levelId : Int
-  timestamp : Int
+  levelId : Int32
+  timestamp : Int32
   moves : Array[Direction]
-} derive(ToJson, @json.FromJson)
+}
 
 ///|
 pub fn save_replay(
-  level_id : Int,
-  timestamp : Int,
+  level_id : Int32,
+  timestamp : Int32,
   moves : Array[Direction],
 ) -> String {
-  let replay : ReplayData = { levelId: level_id, timestamp, moves }
-  replay.to_json().stringify()
+  let replay : ReplayData = { levelId: level_id, timestamp, moves, }
+  @json.to_json(replay).stringify()
 }
 
 ///|
@@ -88,8 +90,8 @@ pub fn load_replay(data : String) -> ReplayData? {
 }
 
 ///|
-fn pos(x : Int, y : Int) -> Position {
-  { x, y }
+fn pos(x : Int32, y : Int32) -> Position {
+  { x, y, }
 }
 
 ///|
@@ -118,37 +120,37 @@ fn neg(inner : Formula) -> Formula {
 }
 
 ///|
-fn wall_box(id : String, x : Int, y : Int) -> Box {
-  { id, kind: Wall, position: pos(x, y) }
+fn wall_box(id : String, x : Int32, y : Int32) -> Box {
+  { id, kind: Wall, position: pos(x, y), }
 }
 
 ///|
-fn term_box(id : String, formula : Formula, x : Int, y : Int) -> Box {
-  { id, kind: Term(formula), position: pos(x, y) }
+fn term_box(id : String, formula : Formula, x : Int32, y : Int32) -> Box {
+  { id, kind: Term(formula), position: pos(x, y), }
 }
 
 ///|
-fn token_box(id : String, token : ToolToken, x : Int, y : Int) -> Box {
-  { id, kind: Token(token), position: pos(x, y) }
+fn token_box(id : String, token : ToolToken, x : Int32, y : Int32) -> Box {
+  { id, kind: Token(token), position: pos(x, y), }
 }
 
 ///|
-fn space_box(id : String, space : Int, x : Int, y : Int) -> Box {
-  { id, kind: SpaceBox(space), position: pos(x, y) }
+fn space_box(id : String, space : Int32, x : Int32, y : Int32) -> Box {
+  { id, kind: SpaceBox(space), position: pos(x, y), }
 }
 
 ///|
-fn goal(id : String, formula : Formula, x : Int, y : Int) -> Target {
-  { id, position: pos(x, y), requiredKind: Some(Term(formula)) }
+fn goal(id : String, formula : Formula, x : Int32, y : Int32) -> Target {
+  { id, position: pos(x, y), requiredKind: Some(Term(formula)), }
 }
 
 ///|
 priv struct RootLevelDef {
-  id : Int
+  id : Int32
   name : String
   description : String
-  width : Int
-  height : Int
+  width : Int32
+  height : Int32
   playerStart : Position
   boxes : Array[Box]
   targets : Array[Target]
@@ -656,12 +658,12 @@ fn level_spacebox_sandbox() -> Level {
     "SpaceBox Sandbox",
     "Push the room-box to its target. Nested entry is not enabled yet.",
     0,
-    { space: 0, pos: pos(1, 1) },
+    { space: 0, pos: pos(1, 1), },
     [
       {
         width: 6,
         height: 4,
-        openings: { top: None, right: None, bottom: None, left: None },
+        openings: { top: None, right: None, bottom: None, left: None, },
         boxes: [
           wall_box("box_0_0", 0, 0),
           wall_box("box_1_0", 1, 0),
@@ -716,12 +718,12 @@ fn level_nested_space_stack() -> Level {
     "Nested Stack",
     "Four nested space boxes for recursive thumbnail testing.",
     0,
-    { space: 0, pos: pos(1, 1) },
+    { space: 0, pos: pos(1, 1), },
     [
       {
         width: 6,
         height: 3,
-        openings: { top: None, right: None, bottom: None, left: None },
+        openings: { top: None, right: None, bottom: None, left: None, },
         boxes: [
           space_box("space_1_box", 1, 5, 1),
           term_box("root_r", atom("R"), 2, 0),
@@ -796,7 +798,7 @@ fn level_cyclic_sandbox() -> Level {
     "Cyclic Sandbox",
     "A self-referential room. Push A through the loop and climb into the upper chamber.",
     0,
-    { space: 0, pos: pos(1, 3) },
+    { space: 0, pos: pos(1, 3), },
     [
       {
         width: 7,

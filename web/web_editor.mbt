@@ -1,8 +1,5 @@
 ///|
-fn edit_view(
-  dispatch : @rabbita.Dispatch[AppMsg],
-  model : AppModel,
-) -> @html.Html {
+fn edit_view(dispatch : @rabbita.Emit[AppMsg], model : AppModel) -> @html.Html {
   let can_undo = model.editor.history.length() > 0
   let board_fit = derive_editor_board_fit(model)
   @html.div(class=page_class(model), [

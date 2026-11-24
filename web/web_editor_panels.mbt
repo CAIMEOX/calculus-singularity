@@ -11,7 +11,7 @@ fn editor_meta_field(label : String, control : @html.Html) -> @html.Html {
 
 ///|
 fn editor_meta_panel(
-  dispatch : @rabbita.Dispatch[AppMsg],
+  dispatch : @rabbita.Emit[AppMsg],
   model : AppModel,
 ) -> @html.Html {
   let level = model.editor.level
@@ -27,7 +27,6 @@ fn editor_meta_panel(
           class="w-full border border-stone-300/70 bg-white/70 px-3 py-2 text-sm font-medium text-stone-900 outline-none transition focus:border-stone-900 dark:border-stone-700 dark:bg-stone-900/60 dark:text-stone-100 dark:focus:border-stone-100",
           value=level.name,
           on_input=dispatch.map(value => EditorSetName(value)),
-          empty_children,
         ),
       ),
       editor_meta_field(
@@ -45,10 +44,10 @@ fn editor_meta_panel(
 
 ///|
 fn editor_space_button(
-  dispatch : @rabbita.Dispatch[AppMsg],
-  index : Int,
-  current : Int,
-  player_space : Int,
+  dispatch : @rabbita.Emit[AppMsg],
+  index : Int32,
+  current : Int32,
+  player_space : Int32,
 ) -> @html.Html {
   let class_name = if index == current {
     "flex items-center justify-between gap-2 border border-stone-900 bg-stone-900 px-3 py-2 text-sm font-semibold text-white dark:border-stone-100 dark:bg-stone-100 dark:text-stone-900"
@@ -75,7 +74,7 @@ fn editor_space_button(
 
 ///|
 fn editor_spaces_panel(
-  dispatch : @rabbita.Dispatch[AppMsg],
+  dispatch : @rabbita.Emit[AppMsg],
   model : AppModel,
 ) -> @html.Html {
   let current = editor_space_id(model.editor)
@@ -102,7 +101,7 @@ fn editor_spaces_panel(
 
 ///|
 fn opening_input(
-  dispatch : @rabbita.Dispatch[AppMsg],
+  dispatch : @rabbita.Emit[AppMsg],
   side : SpaceSide,
   label : String,
   value : SpaceOpening?,
@@ -115,14 +114,12 @@ fn opening_input(
         value=opening_offset_text(value),
         placeholder="closed",
         on_change=dispatch.map(text => EditorSetOpeningOffset(side, text)),
-        empty_children,
       ),
       @html.input(
         class="w-full border border-stone-300/70 bg-white/70 px-3 py-2 text-center text-xs font-medium text-stone-700 outline-none transition focus:border-stone-900 dark:border-stone-700 dark:bg-stone-900/60 dark:text-stone-200 dark:focus:border-stone-100",
         value=opening_portal_text(value),
         placeholder="portal id",
         on_change=dispatch.map(text => EditorSetOpeningPortal(side, text)),
-        empty_children,
       ),
     ]),
   )
@@ -130,7 +127,7 @@ fn opening_input(
 
 ///|
 fn editor_board_panel(
-  dispatch : @rabbita.Dispatch[AppMsg],
+  dispatch : @rabbita.Emit[AppMsg],
   model : AppModel,
 ) -> @html.Html {
   let level = model.editor.level
@@ -159,7 +156,6 @@ fn editor_board_panel(
           class="w-full border border-stone-300/70 bg-white/70 px-3 py-2 text-center text-sm font-medium text-stone-900 outline-none transition focus:border-stone-900 dark:border-stone-700 dark:bg-stone-900/60 dark:text-stone-100 dark:focus:border-stone-100",
           value="\{space.width}",
           on_change=dispatch.map(value => EditorResize(X, value)),
-          empty_children,
         ),
       ),
       editor_meta_field(
@@ -168,7 +164,6 @@ fn editor_board_panel(
           class="w-full border border-stone-300/70 bg-white/70 px-3 py-2 text-center text-sm font-medium text-stone-900 outline-none transition focus:border-stone-900 dark:border-stone-700 dark:bg-stone-900/60 dark:text-stone-100 dark:focus:border-stone-100",
           value="\{space.height}",
           on_change=dispatch.map(value => EditorResize(Y, value)),
-          empty_children,
         ),
       ),
     ]),

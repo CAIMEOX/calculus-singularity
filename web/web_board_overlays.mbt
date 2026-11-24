@@ -17,7 +17,7 @@ fn notice_view(model : AppModel) -> @html.Html {
 ///|
 fn backup_overlay(
   model : AppModel,
-  dispatch : @rabbita.Dispatch[AppMsg],
+  dispatch : @rabbita.Emit[AppMsg],
 ) -> @html.Html {
   guard model.showBackups else { return @html.nothing }
   let backups = rev_backup(model.gameModel)
@@ -83,7 +83,7 @@ fn backup_overlay(
 ///|
 fn completion_overlay(
   model : AppModel,
-  dispatch : @rabbita.Dispatch[AppMsg],
+  dispatch : @rabbita.Emit[AppMsg],
 ) -> @html.Html {
   guard model.showLevelComplete else { return @html.nothing }
   let next_level = next_campaign_level(model)
@@ -149,7 +149,7 @@ fn completion_overlay(
 ///|
 fn help_overlay(
   model : AppModel,
-  dispatch : @rabbita.Dispatch[AppMsg],
+  dispatch : @rabbita.Emit[AppMsg],
 ) -> @html.Html {
   guard model.showHelp else { return @html.nothing }
   @html.div(

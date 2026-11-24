@@ -37,7 +37,7 @@ fn menu_card(level : Level, model : AppModel) -> @html.Html {
 ///|
 fn custom_level_card(
   level : Level,
-  dispatch : @rabbita.Dispatch[AppMsg],
+  dispatch : @rabbita.Emit[AppMsg],
 ) -> @html.Html {
   @html.div(
     class="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm dark:border-stone-800 dark:bg-stone-900",
@@ -84,10 +84,7 @@ fn custom_level_card(
 }
 
 ///|
-fn menu_view(
-  dispatch : @rabbita.Dispatch[AppMsg],
-  model : AppModel,
-) -> @html.Html {
+fn menu_view(dispatch : @rabbita.Emit[AppMsg], model : AppModel) -> @html.Html {
   let levels = get_levels()
   @html.div(class=page_class(model), [
     help_overlay(model, dispatch),
@@ -142,7 +139,7 @@ fn menu_view(
           ),
           @html.p(
             class="text-sm text-stone-500",
-            "\{solved_count(model.solvedLevels)} / \{levels.length()} solved",
+            "\{model.solvedLevels.length()} / \{levels.length()} solved",
           ),
         ]),
         @html.div(

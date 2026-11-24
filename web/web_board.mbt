@@ -5,11 +5,11 @@ let empty_children : Array[@html.Html] = []
 fn board_grid_view(
   game : GameModel,
   hovered_box_id : String?,
-  dispatch : @rabbita.Dispatch[AppMsg],
-  fit? : BoardFit? = None,
-  motion? : BoardMotion? = None,
-  frameless? : Bool = false,
-  show_player? : Bool = true,
+  dispatch : @rabbita.Emit[AppMsg],
+  fit~ : BoardFit? = None,
+  motion~ : BoardMotion? = None,
+  frameless~ : Bool = false,
+  show_player~ : Bool = true,
 ) -> @html.Html {
   board_grid_shell(
     game,

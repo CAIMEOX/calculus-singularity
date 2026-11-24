@@ -17,7 +17,7 @@ pub fn pick_text_file(
 pub fn download_text(
   filename : String,
   content : String,
-  mime? : String = "application/json",
+  mime~ : String = "application/json",
 ) -> @rabbita.Cmd {
   @cmd.custom_cmd(_ => js_download_text(filename, mime, content))
 }

@@ -1,6 +1,6 @@
 ///|
 fn play_stage(
-  dispatch : @rabbita.Dispatch[AppMsg],
+  dispatch : @rabbita.Emit[AppMsg],
   model : AppModel,
   play : PlayViewData,
 ) -> @html.Html {
@@ -36,7 +36,7 @@ fn play_stage(
 
 ///|
 fn play_wide_body(
-  dispatch : @rabbita.Dispatch[AppMsg],
+  dispatch : @rabbita.Emit[AppMsg],
   model : AppModel,
   play : PlayViewData,
 ) -> @html.Html {
@@ -60,7 +60,7 @@ fn play_wide_body(
 
 ///|
 fn play_compact_body(
-  dispatch : @rabbita.Dispatch[AppMsg],
+  dispatch : @rabbita.Emit[AppMsg],
   model : AppModel,
   play : PlayViewData,
 ) -> @html.Html {
@@ -86,10 +86,7 @@ fn play_compact_body(
 }
 
 ///|
-fn play_view(
-  dispatch : @rabbita.Dispatch[AppMsg],
-  model : AppModel,
-) -> @html.Html {
+fn play_view(dispatch : @rabbita.Emit[AppMsg], model : AppModel) -> @html.Html {
   let play = derive_play_view(model)
   let is_wide = play.layout.mode == Wide
   let header_class = if is_wide {

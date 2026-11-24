@@ -29,7 +29,12 @@ priv enum PlayBoardPlan {
 
 ///|
 fn transition_ease(progress : Double) -> Double {
-  1.0 - (1.0 - progress) * (1.0 - progress)
+  if progress < 0.5 {
+    4.0 * progress * progress * progress
+  } else {
+    let f = -2.0 * progress + 2.0
+    1.0 - f * f * f / 2.0
+  }
 }
 
 ///|
@@ -59,15 +64,32 @@ fn transition_focus_scale(host_scale : Double) -> Double {
 }
 
 ///|
+fn root_nested_focus_scale(host_scale : Double) -> Double {
+  let full_focus = (1.0 / host_scale).min(MAX_SPACE_CAMERA_SCALE)
+  1.0 + (full_focus - 1.0) * ROOT_NESTED_SPACE_FOCUS_RATIO
+}
+
+///|
+fn steady_scene_scale(game : GameModel, host_scale : Double) -> Double {
+  if model_player_nesting_depth(game) == 0 &&
+    model_parent_space(game, model_player_space(game)) is Some(_) {
+    root_nested_focus_scale(host_scale)
+  } else {
+    transition_focus_scale(host_scale)
+  }
+}
+
+///|
 fn transition_camera_scale(
   mode : SpaceTransitionMode,
   host_scale : Double,
   ease : Double,
+  target_scale~ : Double = 1.0,
 ) -> Double {
   let focus = transition_focus_scale(host_scale)
   match mode {
     Entering => 1.0 + (focus - 1.0) * ease
-    Exiting => focus + (1.0 - focus) * ease
+    Exiting => focus + (target_scale - focus) * ease
   }
 }
 
@@ -113,9 +135,9 @@ fn make_nested_scene_plan(
   host_pos : Position,
   scene_scale : Double,
   scene_weight : Double,
-  parent_opacity? : Double = 1.0,
-  child_opacity? : Double = 1.0,
-  child_motion? : BoardMotion? = None,
+  parent_opacity~ : Double = 1.0,
+  child_opacity~ : Double = 1.0,
+  child_motion~ : BoardMotion? = None,
 ) -> NestedScenePlan {
   let parent_fit = board_fit_for_layout(layout, parent_board)
   let child_fit = board_fit_for_layout(layout, child_board)
@@ -165,7 +187,7 @@ fn steady_nested_scene_plan(
               play.displayModel,
               play.layout,
               host_pos,
-              transition_focus_scale(host_scale),
+              steady_scene_scale(play.displayModel, host_scale),
               1.0,
               child_motion=model.boardMotion,
             ),
@@ -195,14 +217,43 @@ fn transition_nested_scene_plan(
     child_fit,
     transition.hostPosition,
   )
+  let exiting_to_root_nested = match transition.mode {
+    Exiting =>
+      model_player_nesting_depth(transition.toBoard) == 0 &&
+      model_parent_space(
+        transition.toBoard,
+        model_player_space(transition.toBoard),
+      )
+      is Some(_)
+    _ => false
+  }
+  let exit_target_scale = if exiting_to_root_nested {
+    steady_scene_scale(transition.toBoard, host_scale)
+  } else {
+    1.0
+  }
+  let parent_opacity = match transition.mode {
+    Entering => 1.0 - 0.3 * ease
+    Exiting => 0.7 + 0.3 * ease
+  }
+  let child_opacity = match transition.mode {
+    Entering => 0.4 + 0.6 * ease
+    Exiting => 1.0 - 0.6 * ease
+  }
   make_nested_scene_plan(
     base_board,
     child_board,
     play.layout,
     transition.hostPosition,
-    transition_camera_scale(transition.mode, host_scale, ease),
+    transition_camera_scale(
+      transition.mode,
+      host_scale,
+      ease,
+      target_scale=exit_target_scale,
+    ),
     transition_camera_weight(transition.mode, ease),
-    child_opacity=0.72 + 0.28 * ease,
+    parent_opacity~,
+    child_opacity~,
   )
 }
 

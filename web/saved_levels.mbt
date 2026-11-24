@@ -17,20 +17,20 @@ fn load_saved_levels() -> Array[Level] {
 }
 
 ///|
-fn parse_completed_level_ids(data : String) -> Array[Int] {
+fn parse_completed_level_ids(data : String) -> Array[Int32] {
   @json.from_json(@json.parse(data)) catch {
     _ => []
   }
 }
 
 ///|
-fn load_completed_levels() -> Map[Int, Bool] {
-  let mut solved : Map[Int, Bool] = {}
+fn load_completed_levels() -> Map[Int32, Bool] {
+  let solved : Map[Int32, Bool] = Map([])
   for
     level_id in parse_completed_level_ids(
       js_storage_get(COMPLETED_LEVELS_STORAGE_KEY),
     ) {
-    solved = solved..set(level_id, true)
+    solved[level_id] = true
   }
   solved
 }
@@ -38,20 +38,20 @@ fn load_completed_levels() -> Map[Int, Bool] {
 ///|
 fn persist_saved_levels(levels : Array[Level]) -> @rabbita.Cmd {
   @cmd.custom_cmd(_ => {
-    js_storage_set(SAVED_LEVELS_STORAGE_KEY, levels.to_json().stringify())
+    js_storage_set(SAVED_LEVELS_STORAGE_KEY, @json.to_json(levels).stringify())
   })
 }
 
 ///|
-fn persist_completed_levels(solved_levels : Map[Int, Bool]) -> @rabbita.Cmd {
-  let level_ids : Array[Int] = []
+fn persist_completed_levels(solved_levels : Map[Int32, Bool]) -> @rabbita.Cmd {
+  let level_ids : Array[Int32] = []
   for level_id, _ in solved_levels {
     level_ids.push(level_id)
   }
   @cmd.custom_cmd(_ => {
     js_storage_set(
       COMPLETED_LEVELS_STORAGE_KEY,
-      level_ids.to_json().stringify(),
+      @json.to_json(level_ids).stringify(),
     )
   })
 }

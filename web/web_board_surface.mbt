@@ -1,18 +1,18 @@
 ///|
 priv struct BoardLookup {
-  boxesByCell : Array[Int]
-  targetsByCell : Array[Int]
+  boxesByCell : Array[Int32]
+  targetsByCell : Array[Int32]
 }
 
 ///|
-fn board_cell_index(width : Int, pos : Position) -> Int {
+fn board_cell_index(width : Int32, pos : Position) -> Int32 {
   pos.y * width + pos.x
 }
 
 ///|
 fn build_board_lookup(
-  width : Int,
-  height : Int,
+  width : Int32,
+  height : Int32,
   boxes : Array[Box],
   targets : Array[Target],
 ) -> BoardLookup {
@@ -25,12 +25,12 @@ fn build_board_lookup(
   targets.eachi((index, target) => {
     targets_by_cell.set(board_cell_index(width, target.position), index)
   })
-  { boxesByCell: boxes_by_cell, targetsByCell: targets_by_cell }
+  { boxesByCell: boxes_by_cell, targetsByCell: targets_by_cell, }
 }
 
 ///|
 fn find_box_at(
-  width : Int,
+  width : Int32,
   boxes : Array[Box],
   lookup : BoardLookup,
   pos : Position,
@@ -45,7 +45,7 @@ fn find_box_at(
 
 ///|
 fn find_target_at(
-  width : Int,
+  width : Int32,
   targets : Array[Target],
   lookup : BoardLookup,
   pos : Position,
@@ -68,15 +68,15 @@ fn cell_floor_class(target : Target?) -> String {
 
 ///|
 fn has_wall_at(
-  width : Int,
-  height : Int,
+  width : Int32,
+  height : Int32,
   boxes : Array[Box],
   lookup : BoardLookup,
-  x : Int,
-  y : Int,
+  x : Int32,
+  y : Int32,
 ) -> Bool {
   guard x >= 0 && x < width && y >= 0 && y < height else { return false }
-  match find_box_at(width, boxes, lookup, { x, y }) {
+  match find_box_at(width, boxes, lookup, { x, y, }) {
     Some(box) => is_wall_kind(box.kind)
     None => false
   }
@@ -84,8 +84,8 @@ fn has_wall_at(
 
 ///|
 fn wall_class(
-  width : Int,
-  height : Int,
+  width : Int32,
+  height : Int32,
   boxes : Array[Box],
   lookup : BoardLookup,
   pos : Position,
@@ -143,7 +143,7 @@ fn board_surface_view(game : GameModel) -> @html.Html {
   let cells : Array[@html.Html] = []
   for y in 0..<height {
     for x in 0..<width {
-      let pos : Position = { x, y }
+      let pos : Position = { x, y, }
       let target = find_target_at(width, targets, lookup, pos)
       let box = find_box_at(width, boxes, lookup, pos)
       let is_wall = match box {
@@ -193,8 +193,8 @@ fn board_surface_view(game : GameModel) -> @html.Html {
 
 ///|
 fn board_surface_grid(
-  width : Int,
-  height : Int,
+  width : Int32,
+  height : Int32,
   cells : Array[@html.Html],
 ) -> @html.Html {
   @html.div(
@@ -209,12 +209,12 @@ fn board_surface_grid(
 
 ///|
 fn board_grid_shell_with_size(
-  width : Int,
-  height : Int,
+  width : Int32,
+  height : Int32,
   surface : @html.Html,
-  overlay? : @html.Html? = None,
-  fit? : BoardFit? = None,
-  frameless? : Bool = false,
+  overlay~ : @html.Html? = None,
+  fit~ : BoardFit? = None,
+  frameless~ : Bool = false,
 ) -> @html.Html {
   let (shell_class, shell_style) = match fit {
     Some(size) =>
@@ -245,8 +245,8 @@ fn board_grid_shell_with_size(
 fn board_grid_shell(
   game : GameModel,
   overlay : @html.Html,
-  fit? : BoardFit? = None,
-  frameless? : Bool = false,
+  fit~ : BoardFit? = None,
+  frameless~ : Bool = false,
 ) -> @html.Html {
   board_grid_shell_with_size(
     model_width(game),

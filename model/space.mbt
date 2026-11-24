@@ -1,41 +1,46 @@
 ///|
+#derive(Eq, ToJson, @json.FromJson)
 pub(all) struct SpaceOpening {
-  offset : Int
+  offset : Int32
   viaPortal : String
-} derive(Eq, ToJson, @json.FromJson)
+}
 
 ///|
+#derive(Eq, ToJson, @json.FromJson)
 pub(all) struct SpaceOpenings {
   top : SpaceOpening?
   right : SpaceOpening?
   bottom : SpaceOpening?
   left : SpaceOpening?
-} derive(Eq, ToJson, @json.FromJson)
+}
 
 ///|
+#derive(Eq, ToJson, @json.FromJson)
 pub(all) enum SpaceSide {
   TopSide
   RightSide
   BottomSide
   LeftSide
-} derive(Eq, ToJson, @json.FromJson)
+}
 
 ///|
+#derive(Eq, ToJson, @json.FromJson)
 pub(all) struct LocatedPosition {
-  space : Int
+  space : Int32
   pos : Position
-} derive(Eq, ToJson, @json.FromJson)
+}
 
 ///|
+#derive(Eq, ToJson, @json.FromJson)
 pub(all) struct Space {
-  width : Int
-  height : Int
+  width : Int32
+  height : Int32
   openings : SpaceOpenings
   boxes : Array[Box]
   targets : Array[Target]
-} derive(Eq, ToJson, @json.FromJson)
+}
 
 ///|
-pub fn opening(offset : Int, via_portal : String) -> SpaceOpening {
-  { offset, viaPortal: via_portal }
+pub fn opening(offset : Int32, via_portal : String) -> SpaceOpening {
+  { offset, viaPortal: via_portal, }
 }

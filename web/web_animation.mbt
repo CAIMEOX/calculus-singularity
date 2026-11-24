@@ -26,7 +26,7 @@ const MERGE_PI = 3.141592653589793
 const TRANSFER_DURATION = 0.18
 
 ///|
-const SPACE_TRANSITION_DURATION = 0.24
+const SPACE_TRANSITION_DURATION = 0.55
 
 ///|
 priv struct MotionPiece {
@@ -69,8 +69,8 @@ priv struct AxisMotion {
 ///|
 priv struct BoardTarget {
   id : String
-  x : Int
-  y : Int
+  x : Int32
+  y : Int32
   kind : EntityKind?
   isPlayer : Bool
 }
@@ -79,15 +79,15 @@ priv struct BoardTarget {
 priv struct MergeSource {
   id : String
   kind : EntityKind
-  x : Int
-  y : Int
+  x : Int32
+  y : Int32
 }
 
 ///|
 priv struct MergeEffect {
   targetId : String
-  targetX : Int
-  targetY : Int
+  targetX : Int32
+  targetY : Int32
   progress : Double
   sourceA : MergeSource
   sourceB : MergeSource
@@ -97,8 +97,8 @@ priv struct MergeEffect {
 priv struct TransferEffect {
   pieceId : String
   kind : EntityKind
-  x : Int
-  y : Int
+  x : Int32
+  y : Int32
   progress : Double
   appearing : Bool
 }
@@ -106,8 +106,8 @@ priv struct TransferEffect {
 ///|
 priv struct BoardRenderPiece {
   id : String
-  x : Int
-  y : Int
+  x : Int32
+  y : Int32
   kind : EntityKind?
   isPlayer : Bool
   hovered : Bool
@@ -121,8 +121,8 @@ priv struct BoardRenderPiece {
 priv struct BoardRenderGhost {
   id : String
   kind : EntityKind
-  x : Int
-  y : Int
+  x : Int32
+  y : Int32
   translateX : Double
   translateY : Double
   scaleX : Double
@@ -188,15 +188,15 @@ fn advance_axis(
   dt : Double,
 ) -> AxisMotion {
   if dt <= 0.0 {
-    { pos, vel }
+    { pos, vel, }
   } else {
     let accel = (target - pos) * SPRING_STIFFNESS - vel * SPRING_DAMPING
     let next_vel = vel + accel * dt
     let next_pos = pos + next_vel * dt
     if settled_axis(next_pos, next_vel, target) {
-      { pos: target, vel: 0.0 }
+      { pos: target, vel: 0.0, }
     } else {
-      { pos: next_pos, vel: next_vel }
+      { pos: next_pos, vel: next_vel, }
     }
   }
 }
@@ -214,14 +214,17 @@ const MAX_SPACE_CAMERA_SCALE = 12.0
 const NESTED_SPACE_FOCUS_RATIO = 0.78
 
 ///|
+const ROOT_NESTED_SPACE_FOCUS_RATIO = 0.52
+
+///|
 fn stationary_piece(target : BoardTarget) -> MotionPiece {
-  { x: target_x(target), y: target_y(target), vx: 0.0, vy: 0.0 }
+  { x: target_x(target), y: target_y(target), vx: 0.0, vy: 0.0, }
 }
 
 ///|
 fn board_targets(
   game : GameModel,
-  show_player? : Bool = true,
+  show_player~ : Bool = true,
 ) -> Array[BoardTarget] {
   let targets = []
   if show_player {
@@ -249,7 +252,7 @@ fn board_targets(
 
 ///|
 fn board_target_map(game : GameModel) -> Map[String, BoardTarget] {
-  let targets : Map[String, BoardTarget] = {}
+  let targets : Map[String, BoardTarget] = Map([])
   for target in board_targets(game) {
     targets[target.id] = target
   }
@@ -264,7 +267,7 @@ fn advance_motion_piece(
 ) -> MotionPiece {
   let next_x = advance_axis(piece.x, piece.vx, target_x(target), dt)
   let next_y = advance_axis(piece.y, piece.vy, target_y(target), dt)
-  { x: next_x.pos, y: next_y.pos, vx: next_x.vel, vy: next_y.vel }
+  { x: next_x.pos, y: next_y.pos, vx: next_x.vel, vy: next_y.vel, }
 }
 
 ///|
@@ -277,14 +280,14 @@ fn advance_motion_seed(
   let dt = motion_dt(motion, timestamp)
   match motion {
     None => {
-      let pieces : Map[String, MotionPiece] = {}
+      let pieces : Map[String, MotionPiece] = Map([])
       for id, target in targets {
         pieces[id] = stationary_piece(target)
       }
       pieces
     }
     Some(current) => {
-      let pieces : Map[String, MotionPiece] = {}
+      let pieces : Map[String, MotionPiece] = Map([])
       for id, target in targets {
         let piece = match current.pieces.get(id) {
           Some(existing) => advance_motion_piece(existing, target, dt)
@@ -473,10 +476,10 @@ fn build_motion_from_seed(
   seed : Map[String, MotionPiece],
   game : GameModel,
   timestamp : Double,
-  merges? : Array[MergeEffect] = [],
-  transfers? : Array[TransferEffect] = [],
+  merges~ : Array[MergeEffect] = [],
+  transfers~ : Array[TransferEffect] = [],
 ) -> BoardMotion? {
-  let pieces : Map[String, MotionPiece] = {}
+  let pieces : Map[String, MotionPiece] = Map([])
   let mut active = merges.length() > 0 || transfers.length() > 0
   for target in board_targets(game) {
     let piece = match seed.get(target.id) {
@@ -489,7 +492,7 @@ fn build_motion_from_seed(
     pieces[target.id] = piece
   }
   if active {
-    Some({ lastUpdatedMs: timestamp, pieces, merges, transfers })
+    Some({ lastUpdatedMs: timestamp, pieces, merges, transfers, })
   } else {
     None
   }
@@ -518,7 +521,7 @@ fn same_board_pose(left : GameModel, right : GameModel) -> Bool {
 }
 
 ///|
-fn step_delta(prev : AppModel, next : AppModel) -> Int {
+fn step_delta(prev : AppModel, next : AppModel) -> Int32 {
   let delta = current_display_step(next) - current_display_step(prev)
   if delta < 0 {
     -delta
@@ -593,16 +596,15 @@ fn detect_space_transition(
 ///|
 fn sync_space_transition(prev : AppModel, next : AppModel) -> AppModel {
   if next.viewMode != Play || prev.viewMode != Play {
-    { ..next, spaceTransition: None }
+    { ..next, spaceTransition: None, }
   } else {
     let prev_display = display_game(prev)
     let next_display = display_game(next)
     match detect_space_transition(prev, next, prev_display, next_display) {
-      Some(transition) =>
-        { ..next, spaceTransition: Some(transition), boardMotion: None }
+      Some(transition) => { ..next, spaceTransition: Some(transition), }
       None =>
         if !same_active_space(prev_display, next_display) {
-          { ..next, spaceTransition: None }
+          { ..next, spaceTransition: None, }
         } else {
           next
         }
@@ -613,9 +615,9 @@ fn sync_space_transition(prev : AppModel, next : AppModel) -> AppModel {
 ///|
 fn sync_board_motion(prev : AppModel, next : AppModel) -> AppModel {
   if next.viewMode != Play {
-    { ..next, boardMotion: None }
+    { ..next, boardMotion: None, }
   } else if prev.viewMode != Play {
-    { ..next, boardMotion: None }
+    { ..next, boardMotion: None, }
   } else {
     let prev_display = display_game(prev)
     let next_display = display_game(next)
@@ -642,7 +644,7 @@ fn sync_board_motion(prev : AppModel, next : AppModel) -> AppModel {
         ),
       }
     } else if !same_board_pose(prev_display, next_display) {
-      { ..next, boardMotion: None }
+      { ..next, boardMotion: None, }
     } else {
       next
     }
@@ -651,7 +653,7 @@ fn sync_board_motion(prev : AppModel, next : AppModel) -> AppModel {
 
 ///|
 fn step_board_motion(model : AppModel, timestamp : Double) -> AppModel {
-  guard model.viewMode == Play else { { ..model, boardMotion: None } }
+  guard model.viewMode == Play else { { ..model, boardMotion: None, } }
   match model.boardMotion {
     None => model
     Some(current) => {
@@ -678,7 +680,7 @@ fn step_board_motion(model : AppModel, timestamp : Double) -> AppModel {
 
 ///|
 fn step_space_transition(model : AppModel, timestamp : Double) -> AppModel {
-  guard model.viewMode == Play else { { ..model, spaceTransition: None } }
+  guard model.viewMode == Play else { { ..model, spaceTransition: None, } }
   match model.spaceTransition {
     None => model
     Some(current) => {
@@ -693,7 +695,7 @@ fn step_space_transition(model : AppModel, timestamp : Double) -> AppModel {
         1.0,
       )
       if progress >= 1.0 {
-        { ..model, spaceTransition: None }
+        { ..model, spaceTransition: None, }
       } else {
         {
           ..model,
@@ -828,7 +830,7 @@ fn board_render_pieces(
   game : GameModel,
   hovered_box_id : String?,
   motion : BoardMotion?,
-  show_player? : Bool = true,
+  show_player~ : Bool = true,
 ) -> Array[BoardRenderPiece] {
   let render_pieces = []
   for target in board_targets(game, show_player~) {

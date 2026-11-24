@@ -31,8 +31,8 @@ fn board_ghost_slot_style(ghost : BoardRenderGhost) -> Array[String] {
 ///|
 fn board_entity_view(
   piece : BoardRenderPiece,
-  dispatch : @rabbita.Dispatch[AppMsg],
-  thumbnail? : @html.Html? = None,
+  dispatch : @rabbita.Emit[AppMsg],
+  thumbnail~ : @html.Html? = None,
 ) -> @html.Html {
   let translate_style = [board_entity_translate(piece)]
   let scale_style = [board_entity_scale(piece)]
@@ -98,16 +98,16 @@ fn board_ghost_view(ghost : BoardRenderGhost) -> @html.Html {
 fn board_entity_layer(
   game : GameModel,
   hovered_box_id : String?,
-  dispatch : @rabbita.Dispatch[AppMsg],
+  dispatch : @rabbita.Emit[AppMsg],
   motion : BoardMotion?,
-  width : Int,
-  height : Int,
-  show_player? : Bool = true,
+  width : Int32,
+  height : Int32,
+  show_player~ : Bool = true,
 ) -> @html.Html {
-  let pieces : Map[String, @html.Html] = {}
+  let pieces : Map[String, @html.Html] = Map([])
   for piece in board_render_pieces(game, hovered_box_id, motion, show_player~) {
     let thumbnail = match piece.kind {
-      Some(SpaceBox(index)) => model_space_thumbnail_view(game, index, 1)
+      Some(SpaceBox(index)) => model_space_thumbnail_view(game, index, 2)
       _ => None
     }
     pieces[piece.id] = board_entity_view(piece, dispatch, thumbnail~)
@@ -132,9 +132,9 @@ fn board_entity_layer(
 fn board_overlay_view(
   game : GameModel,
   hovered_box_id : String?,
-  dispatch : @rabbita.Dispatch[AppMsg],
+  dispatch : @rabbita.Emit[AppMsg],
   motion : BoardMotion?,
-  show_player? : Bool = true,
+  show_player~ : Bool = true,
 ) -> @html.Html {
   board_entity_layer(
     game,
