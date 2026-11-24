@@ -1,278 +1,193 @@
 ///|
-priv struct FlatBoardPlan {
-  board : GameModel
-  fit : BoardFit
-  motion : BoardMotion?
+const CAMERA_DURATION = 235.0
+
+///|
+priv struct RoomProjection {
+  x : Double
+  y : Double
+  cell : Double
 }
 
 ///|
-priv struct NestedScenePlan {
-  parentBoard : GameModel
-  childBoard : GameModel
-  parentFit : BoardFit
-  childFit : BoardFit
-  hostX : Double
-  hostY : Double
-  hostScale : Double
-  sceneScale : Double
-  sceneWeight : Double
-  parentOpacity : Double
-  childOpacity : Double
-  childMotion : BoardMotion?
+priv struct ActorPose {
+  x : Double
+  y : Double
+  size : Double
 }
 
 ///|
-priv enum PlayBoardPlan {
-  Flat(FlatBoardPlan)
-  Nested(NestedScenePlan)
+priv struct CameraMotion {
+  from : RoomProjection
+  startedAt : Double
 }
 
 ///|
-fn transition_ease(progress : Double) -> Double {
-  if progress < 0.5 {
-    4.0 * progress * progress * progress
-  } else {
-    let f = -2.0 * progress + 2.0
-    1.0 - f * f * f / 2.0
-  }
-}
+let room_coordinates : RoomProjection = { x: 0.0, y: 0.0, cell: 1.0, }
 
 ///|
-fn transition_host_geometry(
-  board : GameModel,
-  board_fit : BoardFit,
-  overlay_fit : BoardFit,
-  host_pos : Position,
-) -> (Double, Double, Double) {
-  let cell_width = board_fit.width.to_double() / model_width(board).to_double()
-  let cell_height = board_fit.height.to_double() /
-    model_height(board).to_double()
-  let center_x = (host_pos.x.to_double() + 0.5) * cell_width -
-    board_fit.width.to_double() / 2.0
-  let center_y = (host_pos.y.to_double() + 0.5) * cell_height -
-    board_fit.height.to_double() / 2.0
-  let scale = (cell_width / overlay_fit.width.to_double()).min(
-    cell_height / overlay_fit.height.to_double(),
-  )
-  (center_x, center_y, scale)
-}
-
-///|
-fn transition_focus_scale(host_scale : Double) -> Double {
-  let full_focus = (1.0 / host_scale).min(MAX_SPACE_CAMERA_SCALE)
-  1.0 + (full_focus - 1.0) * NESTED_SPACE_FOCUS_RATIO
-}
-
-///|
-fn root_nested_focus_scale(host_scale : Double) -> Double {
-  let full_focus = (1.0 / host_scale).min(MAX_SPACE_CAMERA_SCALE)
-  1.0 + (full_focus - 1.0) * ROOT_NESTED_SPACE_FOCUS_RATIO
-}
-
-///|
-fn steady_scene_scale(game : GameModel, host_scale : Double) -> Double {
-  if model_player_nesting_depth(game) == 0 &&
-    model_parent_space(game, model_player_space(game)) is Some(_) {
-    root_nested_focus_scale(host_scale)
-  } else {
-    transition_focus_scale(host_scale)
-  }
-}
-
-///|
-fn transition_camera_scale(
-  mode : SpaceTransitionMode,
-  host_scale : Double,
-  ease : Double,
-  target_scale~ : Double = 1.0,
-) -> Double {
-  let focus = transition_focus_scale(host_scale)
-  match mode {
-    Entering => 1.0 + (focus - 1.0) * ease
-    Exiting => focus + (target_scale - focus) * ease
-  }
-}
-
-///|
-fn transition_camera_weight(
-  mode : SpaceTransitionMode,
-  ease : Double,
-) -> Double {
-  match mode {
-    Entering => ease
-    Exiting => 1.0 - ease
-  }
-}
-
-///|
-fn transition_transform(
-  translate_x : Double,
-  translate_y : Double,
-  scale : Double,
-) -> String {
-  "translate(\{translate_x}px, \{translate_y}px) scale(\{scale})"
-}
-
-///|
-fn camera_transform(
-  host_x : Double,
-  host_y : Double,
-  scene_scale : Double,
-  weight : Double,
-) -> String {
-  transition_transform(
-    -host_x * scene_scale * weight,
-    -host_y * scene_scale * weight,
-    scene_scale,
-  )
-}
-
-///|
-fn make_nested_scene_plan(
-  parent_board : GameModel,
-  child_board : GameModel,
-  layout : PlayLayout,
-  host_pos : Position,
-  scene_scale : Double,
-  scene_weight : Double,
-  parent_opacity~ : Double = 1.0,
-  child_opacity~ : Double = 1.0,
-  child_motion~ : BoardMotion? = None,
-) -> NestedScenePlan {
-  let parent_fit = board_fit_for_layout(layout, parent_board)
-  let child_fit = board_fit_for_layout(layout, child_board)
-  let (host_x, host_y, host_scale) = transition_host_geometry(
-    parent_board, parent_fit, child_fit, host_pos,
-  )
+fn cell_pose(position : Position) -> ActorPose {
   {
-    parentBoard: parent_board,
-    childBoard: child_board,
-    parentFit: parent_fit,
-    childFit: child_fit,
-    hostX: host_x,
-    hostY: host_y,
-    hostScale: host_scale,
-    sceneScale: scene_scale,
-    sceneWeight: scene_weight,
-    parentOpacity: parent_opacity,
-    childOpacity: child_opacity,
-    childMotion: child_motion,
+    x: position.x.to_double() + 0.5,
+    y: position.y.to_double() + 0.5,
+    size: 1.0,
   }
 }
 
 ///|
-fn steady_nested_scene_plan(
+fn room_inside_host(
+  host : ActorPose,
+  width : Int32,
+  height : Int32,
+) -> RoomProjection {
+  let cell = host.size / @cmp.maximum(width, height).to_double()
+  {
+    x: host.x - width.to_double() * cell / 2.0,
+    y: host.y - height.to_double() * cell / 2.0,
+    cell,
+  }
+}
+
+///|
+fn RoomProjection::project_room(
+  self : RoomProjection,
+  relative : RoomProjection,
+) -> RoomProjection {
+  {
+    x: self.x + relative.x * self.cell,
+    y: self.y + relative.y * self.cell,
+    cell: self.cell * relative.cell,
+  }
+}
+
+///|
+fn RoomProjection::parent_room(
+  child : RoomProjection,
+  relative : RoomProjection,
+) -> RoomProjection {
+  let cell = child.cell / relative.cell
+  { x: child.x - relative.x * cell, y: child.y - relative.y * cell, cell, }
+}
+
+///|
+fn RoomProjection::project_actor(
+  self : RoomProjection,
+  actor : ActorPose,
+) -> ActorPose {
+  {
+    x: self.x + actor.x * self.cell,
+    y: self.y + actor.y * self.cell,
+    size: actor.size * self.cell,
+  }
+}
+
+///|
+fn RoomProjection::unproject_actor(
+  self : RoomProjection,
+  actor : ActorPose,
+) -> ActorPose {
+  {
+    x: (actor.x - self.x) / self.cell,
+    y: (actor.y - self.y) / self.cell,
+    size: actor.size / self.cell,
+  }
+}
+
+///|
+fn lerp(from : Double, to : Double, t : Double) -> Double {
+  from + (to - from) * t
+}
+
+///|
+fn ease_in_out(t : Double) -> Double {
+  t * t * (3.0 - 2.0 * t)
+}
+
+///|
+fn elapsed_fraction(
+  timestamp : Double,
+  start : Double,
+  duration : Double,
+) -> Double {
+  ((timestamp - start) / duration).max(0.0).min(1.0)
+}
+
+///|
+fn interpolate_camera(
+  from : RoomProjection,
+  to : RoomProjection,
+  progress : Double,
+) -> RoomProjection {
+  let t = ease_in_out(progress)
+  let cell = from.cell * @math.pow(to.cell / from.cell, t)
+  // Interpolate the point under the center of the viewport in room coordinates.
+  {
+    x: lerp(from.x / from.cell, to.x / to.cell, t) * cell,
+    y: lerp(from.y / from.cell, to.y / to.cell, t) * cell,
+    cell,
+  }
+}
+
+///|
+fn resting_camera(
+  game : GameModel,
+  fit : BoardFit,
+  has_parent : Bool,
+) -> RoomProjection {
+  let width = model_width(game).to_double()
+  let height = model_height(game).to_double()
+  let inset = if has_parent { 0.82 } else { 1.0 }
+  let cell = (fit.width.to_double() / width).min(
+      fit.height.to_double() / height,
+    ) *
+    inset
+  { x: -width * cell / 2.0, y: -height * cell / 2.0, cell, }
+}
+
+///|
+fn current_camera(
   model : AppModel,
-  play : PlayViewData,
-) -> NestedScenePlan? {
-  match
-    (
-      model_parent_space(
-        play.displayModel,
-        model_player_space(play.displayModel),
-      ),
-      model_player_host_position(play.displayModel),
-    ) {
-    (Some(parent_space), Some(host_pos)) =>
-      match model_space_view(play.displayModel, parent_space) {
-        Some(parent_board) => {
-          let child_fit = play.layout.boardFit
-          let parent_fit = board_fit_for_layout(play.layout, parent_board)
-          let (_, _, host_scale) = transition_host_geometry(
-            parent_board, parent_fit, child_fit, host_pos,
-          )
-          Some(
-            make_nested_scene_plan(
-              parent_board,
-              play.displayModel,
-              play.layout,
-              host_pos,
-              steady_scene_scale(play.displayModel, host_scale),
-              1.0,
-              child_motion=model.boardMotion,
-            ),
-          )
-        }
-        None => None
-      }
-    _ => None
-  }
-}
-
-///|
-fn transition_nested_scene_plan(
-  play : PlayViewData,
-  transition : SpaceTransition,
-) -> NestedScenePlan {
-  let ease = transition_ease(transition.progress)
-  let (base_board, child_board) = match transition.mode {
-    Entering => (transition.fromBoard, transition.toBoard)
-    Exiting => (transition.toBoard, transition.fromBoard)
-  }
-  let base_fit = board_fit_for_layout(play.layout, base_board)
-  let child_fit = board_fit_for_layout(play.layout, child_board)
-  let (_, _, host_scale) = transition_host_geometry(
-    base_board,
-    base_fit,
-    child_fit,
-    transition.hostPosition,
-  )
-  let exiting_to_root_nested = match transition.mode {
-    Exiting =>
-      model_player_nesting_depth(transition.toBoard) == 0 &&
-      model_parent_space(
-        transition.toBoard,
-        model_player_space(transition.toBoard),
+  game : GameModel,
+  fit : BoardFit,
+  has_parent : Bool,
+) -> RoomProjection {
+  let target = resting_camera(game, fit, has_parent)
+  match model.cameraMotion {
+    Some(camera) =>
+      interpolate_camera(
+        camera.from,
+        target,
+        elapsed_fraction(model.animationTime, camera.startedAt, CAMERA_DURATION),
       )
-      is Some(_)
-    _ => false
+    None => target
   }
-  let exit_target_scale = if exiting_to_root_nested {
-    steady_scene_scale(transition.toBoard, host_scale)
-  } else {
-    1.0
-  }
-  let parent_opacity = match transition.mode {
-    Entering => 1.0 - 0.3 * ease
-    Exiting => 0.7 + 0.3 * ease
-  }
-  let child_opacity = match transition.mode {
-    Entering => 0.4 + 0.6 * ease
-    Exiting => 1.0 - 0.6 * ease
-  }
-  make_nested_scene_plan(
-    base_board,
-    child_board,
-    play.layout,
-    transition.hostPosition,
-    transition_camera_scale(
-      transition.mode,
-      host_scale,
-      ease,
-      target_scale=exit_target_scale,
-    ),
-    transition_camera_weight(transition.mode, ease),
-    parent_opacity~,
-    child_opacity~,
-  )
 }
 
 ///|
-fn derive_play_board_plan(
-  model : AppModel,
-  play : PlayViewData,
-) -> PlayBoardPlan {
-  match model.spaceTransition {
-    Some(transition) => Nested(transition_nested_scene_plan(play, transition))
-    None =>
-      match steady_nested_scene_plan(model, play) {
-        Some(plan) => Nested(plan)
-        None =>
-          Flat({
-            board: play.displayModel,
-            fit: play.layout.boardFit,
-            motion: model.boardMotion,
-          })
-      }
+fn camera_after_crossing(
+  previous : AppModel,
+  previous_game : GameModel,
+  next_game : GameModel,
+  crossing : @model.PortalCrossing,
+  timestamp : Double,
+) -> CameraMotion? {
+  guard model_space(next_game, crossing.portal.childSpace) is Some(child) else {
+    return None
   }
+  let layout = derive_play_layout(previous, previous_game)
+  let from = current_camera(
+    previous,
+    previous_game,
+    layout.boardFit,
+    @model.model_view_parent_portals(previous_game, 1).length() > 0,
+  )
+  let host = displayed_portal_host(previous, crossing.portal)
+  let child_local = room_inside_host(host, child.width, child.height)
+  Some({
+    from: if crossing.entering {
+      from.project_room(child_local)
+    } else {
+      from.parent_room(child_local)
+    },
+    startedAt: timestamp,
+  })
 }

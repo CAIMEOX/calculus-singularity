@@ -28,21 +28,6 @@ fn level_space_thumbnail(level : Level, space_id : Int32) -> SpaceThumbnail? {
 }
 
 ///|
-fn model_space_thumbnail(game : GameModel, space_id : Int32) -> SpaceThumbnail? {
-  match model_space(game, space_id) {
-    Some(space) =>
-      Some({
-        width: space.width,
-        height: space.height,
-        boxes: space.boxes,
-        targets: space.targets,
-        player: model_space_player(game, space_id),
-      })
-    None => None
-  }
-}
-
-///|
 fn level_space_thumbnail_view(
   level : Level,
   space_id : Int32,
@@ -63,41 +48,6 @@ fn level_space_thumbnail_view(
                 }
                 match
                   level_space_thumbnail_view(level, child_space, child_depth) {
-                  Some(view) => nested_views[child_space] = view
-                  None => ()
-                }
-              }
-            _ => ()
-          }
-        }
-      }
-      Some(render_space_thumbnail(space_id, thumbnail, nested_views~))
-    }
-    None => None
-  }
-}
-
-///|
-fn model_space_thumbnail_view(
-  game : GameModel,
-  space_id : Int32,
-  depth : Int32,
-) -> @html.Html? {
-  match model_space_thumbnail(game, space_id) {
-    Some(thumbnail) => {
-      let nested_views : Map[Int32, @html.Html] = Map([])
-      if depth > 0 {
-        for box in thumbnail.boxes {
-          match box.kind {
-            SpaceBox(child_space) =>
-              if nested_views.get(child_space) is None {
-                let child_depth = if child_space == space_id {
-                  0
-                } else {
-                  depth - 1
-                }
-                match
-                  model_space_thumbnail_view(game, child_space, child_depth) {
                   Some(view) => nested_views[child_space] = view
                   None => ()
                 }

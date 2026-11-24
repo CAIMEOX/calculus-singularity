@@ -11,7 +11,11 @@ fn app_view(model : AppModel, dispatch : @rabbita.Emit[AppMsg]) -> @html.Html {
 #cfg(target="js")
 pub fn mount_app(root_id : String) -> Unit {
   @rabbita.elmish(
-    model=initial_app_model(),
+    model=initial_app_model(
+      initial_viewport(),
+      load_saved_levels(),
+      load_completed_levels(),
+    ),
     update=app_update,
     view=app_view,
     subscriptions=app_subscriptions,

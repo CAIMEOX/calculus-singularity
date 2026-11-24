@@ -50,6 +50,8 @@ pub fn model_input_history(GameModel) -> Array[Direction]
 
 pub fn model_is_solved(GameModel) -> Bool
 
+pub fn model_last_move(GameModel) -> MoveTrace?
+
 pub fn model_level_id(GameModel) -> Int32
 
 pub fn model_move_count(GameModel) -> Int32
@@ -59,6 +61,8 @@ pub fn model_parent_space(GameModel, Int32) -> Int32?
 pub fn model_player(GameModel) -> Position
 
 pub fn model_player_host_position(GameModel) -> Position?
+
+pub fn model_player_location(GameModel) -> MoveLocation
 
 pub fn model_player_nesting_depth(GameModel) -> Int32
 
@@ -73,6 +77,8 @@ pub fn model_space_view(GameModel, Int32) -> GameModel?
 pub fn model_targets(GameModel) -> Array[Target]
 
 pub fn model_to_level(GameModel, Level) -> Level
+
+pub fn model_view_parent_portals(GameModel, Int32) -> Array[SpacePortal]
 
 pub fn model_width(GameModel) -> Int32
 
@@ -105,6 +111,14 @@ pub(all) struct Box {
   id : String
   kind : EntityKind
   position : Position
+}
+
+#derive(Eq)
+pub(all) struct BoxMove {
+  id : String
+  kind : EntityKind
+  travel : PieceMove
+  mergedInto : String?
 }
 
 #derive(Eq)
@@ -184,6 +198,34 @@ pub(all) struct LocatedPosition {
   pos : Position
 }
 
+#derive(Eq)
+pub(all) struct MoveLocation {
+  space : Int32
+  instance : Int32
+  pos : Position
+}
+
+#derive(Eq)
+pub(all) struct MoveTrace {
+  player : PieceMove
+  boxes : Array[BoxMove]
+}
+
+#derive(Eq)
+pub(all) struct PieceMove {
+  from : MoveLocation
+  to : MoveLocation
+  crossing : PortalCrossing?
+}
+
+#derive(Eq)
+pub(all) struct PortalCrossing {
+  portal : SpacePortal
+  entering : Bool
+  side : SpaceSide
+  opening : Position
+}
+
 #derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct Position {
   x : Int32
@@ -221,6 +263,15 @@ pub(all) struct SpaceOpenings {
   right : SpaceOpening?
   bottom : SpaceOpening?
   left : SpaceOpening?
+}
+
+#derive(Eq)
+pub(all) struct SpacePortal {
+  id : String
+  parentSpace : Int32
+  childSpace : Int32
+  hostBoxId : String
+  hostPosition : Position
 }
 
 #derive(Eq, @json.FromJson, @json.ToJson)

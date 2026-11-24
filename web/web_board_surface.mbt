@@ -134,11 +134,8 @@ fn board_cell_class(target : Target?, is_wall : Bool) -> String {
 }
 
 ///|
-fn board_surface_view(game : GameModel) -> @html.Html {
-  let width = model_width(game)
-  let height = model_height(game)
-  let boxes = model_boxes(game)
-  let targets = model_targets(game)
+fn board_surface_view(room : Space) -> @html.Html {
+  let { width, height, boxes, targets, .. } = room
   let lookup = build_board_lookup(width, height, boxes, targets)
   let cells : Array[@html.Html] = []
   for y in 0..<height {
@@ -239,21 +236,4 @@ fn board_grid_shell_with_size(
   } else {
     @html.div(class="game-grid-frame p-4 md:p-6", [shell])
   }
-}
-
-///|
-fn board_grid_shell(
-  game : GameModel,
-  overlay : @html.Html,
-  fit~ : BoardFit? = None,
-  frameless~ : Bool = false,
-) -> @html.Html {
-  board_grid_shell_with_size(
-    model_width(game),
-    model_height(game),
-    board_surface_view(game),
-    overlay=Some(overlay),
-    fit~,
-    frameless~,
-  )
 }

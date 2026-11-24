@@ -139,41 +139,67 @@
         position: relative;
         isolation: isolate;
       }
-      .space-transition-layer {
-        will-change: transform, opacity;
-        transform-origin: center center;
-      }
-      .board-entity-slot {
+      .play-world {
         position: relative;
         min-width: 0;
         min-height: 0;
-        overflow: visible;
+        flex: 1;
+        align-self: stretch;
+        overflow: hidden;
       }
-      .board-entity-slot--player {
+      .play-world-origin,
+      .play-room-placement,
+      .play-room-actor,
+      .play-room-opening {
+        position: absolute;
+      }
+      .play-world-origin {
+        left: 50%;
+        top: 50%;
+      }
+      .play-room-placement {
+        left: 0;
+        top: 0;
+        transform-origin: top left;
+      }
+      .play-room {
+        overflow: hidden;
+        background: var(--frame-bg);
+      }
+      .play-room > .board-grid-shell > .grid {
+        gap: 0;
+      }
+      .play-room-actor {
+        left: 0;
+        top: 0;
         pointer-events: none;
       }
-      .board-entity-slot--ghost {
+      .play-room-actor > .board-crate:not(.board-crate--space),
+      .play-room-actor > .player-marker {
+        opacity: var(--play-actor-ink, 1);
+      }
+      .play-room-actor > .board-crate:not(.board-crate--space) .board-kind-symbol,
+      .play-room-actor > .player-marker .player-symbol {
+        scale: var(--play-actor-glyph, 1);
+      }
+      .play-room-opening {
+        background: var(--target-inner-border);
         pointer-events: none;
       }
-      .board-entity-anchor {
+      .play-room-distant {
         position: absolute;
         inset: 0;
+        background: var(--wall-bg);
       }
-      .board-entity-motion {
-        will-change: transform;
-        transform-origin: center center;
+      .play-room--small .board-kind-symbol,
+      .play-room--small .player-symbol {
+        visibility: hidden;
       }
-      .board-entity-scale {
-        will-change: transform;
-        transform-origin: center center;
+      .play-room .board-crate {
+        pointer-events: none;
       }
-      .board-merge-ghost {
-        mix-blend-mode: multiply;
-        filter: saturate(0.9);
-      }
-      .dark .board-merge-ghost {
-        mix-blend-mode: screen;
-        filter: saturate(0.88);
+      .play-room .play-room-crate--interactive {
+        pointer-events: auto;
       }
       .board-cell {
         position: relative;

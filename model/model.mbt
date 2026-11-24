@@ -47,6 +47,7 @@ struct Snapshot {
   portals : Array[PortalSpec]
   instances : Array[InstanceNode]
   moveCount : Int32
+  lastMove : MoveTrace?
   isSolved : Bool
 }
 
@@ -110,10 +111,18 @@ fn Position::get_next_pos(pos : Position, dir : Direction) -> Position {
 
 ///|
 #derive(Eq)
+priv struct ViewStep {
+  portalId : String
+  entering : Bool
+}
+
+///|
+#derive(Eq)
 priv struct RuntimePosition {
   instanceId : Int32
   pos : Position
-  viewTrail : Array[String]
+  viewTrail : List[ViewStep]
+  arrival : PortalCrossing?
 }
 
 ///|
@@ -129,47 +138,20 @@ priv enum ScanResult {
 }
 
 ///|
-fn runtime_position_with_path(
+fn position_through_portal(
+  from : RuntimePosition,
   instance_id : Int32,
   pos : Position,
-  view_trail : Array[String],
+  portal_id : String,
+  entering : Bool,
+  arrival : PortalCrossing?,
 ) -> RuntimePosition {
-  { instanceId: instance_id, pos, viewTrail: view_trail, }
-}
-
-///|
-fn view_trail_push(
-  view_trail : Array[String],
-  portal_id : String,
-) -> Array[String] {
-  let next = view_trail.copy()
-  next.push(portal_id)
-  next
-}
-
-///|
-fn view_trail_pop(view_trail : Array[String]) -> Array[String] {
-  if view_trail.length() == 0 {
-    []
-  } else {
-    let next = []
-    for index in 0..<(view_trail.length() - 1) {
-      next.push(view_trail[index])
-    }
-    next
+  let view_trail = match from.viewTrail {
+    More(step, tail~) if step.portalId == portal_id && step.entering != entering =>
+      tail
+    _ => cons({ portalId: portal_id, entering, }, from.viewTrail)
   }
-}
-
-///|
-fn view_trail_after_exit(
-  view_trail : Array[String],
-  portal_id : String,
-) -> Array[String] {
-  if view_trail.length() > 0 && view_trail[view_trail.length() - 1] == portal_id {
-    view_trail_pop(view_trail)
-  } else {
-    view_trail_push(view_trail, portal_id)
-  }
+  { instanceId: instance_id, pos, viewTrail: view_trail, arrival, }
 }
 
 ///|
@@ -260,7 +242,7 @@ fn initial_runtime_state(
     { id: 0, space: level.rootSpace, neighbors: Map([]), },
   ]
   let mut current_instance = 0
-  let view_trail : Array[String] = []
+  let mut view_trail : List[ViewStep] = List([])
   for portal_id in path {
     match find_portal(portals, portal_id) {
       Some(portal) => {
@@ -280,7 +262,7 @@ fn initial_runtime_state(
           neighbors: child_neighbors,
         })
         current_instance = next_instance
-        view_trail.push(portal_id)
+        view_trail = cons({ portalId: portal_id, entering: true, }, view_trail)
       }
       None => ()
     }
@@ -288,11 +270,12 @@ fn initial_runtime_state(
   (
     portals,
     instances,
-    runtime_position_with_path(
-      current_instance,
-      level.playerStartLoc.pos,
-      view_trail,
-    ),
+    {
+      instanceId: current_instance,
+      pos: level.playerStartLoc.pos,
+      viewTrail: view_trail,
+      arrival: None,
+    },
   )
 }
 
@@ -542,13 +525,18 @@ fn exit_target_location(
                   (
                     next_snapshot,
                     Some(
-                      runtime_position_with_path(
+                      position_through_portal(
+                        from,
                         target_instance,
                         target,
-                        view_trail_after_exit(
-                          from.viewTrail,
-                          target_opening.viaPortal,
-                        ),
+                        portal.id,
+                        false,
+                        Some({
+                          portal: portal_at(portal, host_box.position),
+                          entering: false,
+                          side: movement_side(dir),
+                          opening: from.pos,
+                        }),
                       ),
                     ),
                   )
@@ -559,16 +547,26 @@ fn exit_target_location(
               None => (next_snapshot, None)
             }
           } else if target_space == portal.childSpace {
+            let host = find_box_in_space_by_id(
+              next_snapshot,
+              portal.parentSpace,
+              portal.hostBoxId,
+            )
             (
               next_snapshot,
               entry_position_for_space(next_snapshot, target_space, dir).map(pos => {
-                runtime_position_with_path(
+                position_through_portal(
+                  from,
                   target_instance,
                   pos,
-                  view_trail_after_exit(
-                    from.viewTrail,
-                    target_opening.viaPortal,
-                  ),
+                  portal.id,
+                  true,
+                  host.map(box => {
+                    portal: portal_at(portal, box.position),
+                    entering: true,
+                    side: entry_side(dir),
+                    opening: pos,
+                  }),
                 )
               }),
             )
@@ -591,7 +589,7 @@ fn next_step_location(
   let space_id = snapshot_instance_space_id(snapshot, from.instanceId)
   let next_pos = from.pos.get_next_pos(dir)
   if snapshot_space_in_bounds(snapshot, space_id, next_pos) {
-    (snapshot, Some({ ..from, pos: next_pos, }))
+    (snapshot, Some({ ..from, pos: next_pos, arrival: None, }))
   } else {
     exit_target_location(snapshot, from, dir)
   }
@@ -657,15 +655,20 @@ fn scan_forward(
 ///|
 fn scan_into_space(
   snapshot : Snapshot,
-  portal_loc : RuntimePosition,
-  host_box_id : String,
+  host : LocatedBox,
   child_space : Int32,
   dir : Direction,
 ) -> (Snapshot, ScanResult) {
-  let portal_id = portal_id(
-    snapshot_instance_space_id(snapshot, portal_loc.instanceId),
-    host_box_id,
-  )
+  let portal_loc = host.loc
+  let parent_space = snapshot_instance_space_id(snapshot, portal_loc.instanceId)
+  let portal_id = portal_id(parent_space, host.box.id)
+  let portal : SpacePortal = {
+    id: portal_id,
+    parentSpace: parent_space,
+    childSpace: child_space,
+    hostBoxId: host.box.id,
+    hostPosition: host.box.position,
+  }
   match ensure_neighbor_instance(snapshot, portal_loc.instanceId, portal_id) {
     Some((next_snapshot, target_instance)) =>
       if snapshot_instance_space_id(next_snapshot, target_instance) ==
@@ -673,10 +676,18 @@ fn scan_into_space(
         scan_target(
           next_snapshot,
           entry_position_for_space(next_snapshot, child_space, dir).map(pos => {
-            runtime_position_with_path(
+            position_through_portal(
+              portal_loc,
               target_instance,
               pos,
-              view_trail_push(portal_loc.viewTrail, portal_id),
+              portal_id,
+              true,
+              Some({
+                portal,
+                entering: true,
+                side: entry_side(dir),
+                opening: pos,
+              }),
             )
           }),
           dir,
@@ -744,6 +755,7 @@ pub fn reset_level(level : Level) -> GameModel {
     portals,
     instances,
     moveCount: 0,
+    lastMove: None,
     isSolved: false,
     inputHistory: List([]),
   })
@@ -816,8 +828,9 @@ fn snapshot_move_box_chain(
   snapshot : Snapshot,
   chain : Array[LocatedBox],
   empty_loc : RuntimePosition,
+  moves : Array[BoxMove],
 ) -> Snapshot {
-  let moved = snapshot_move_chain_only(snapshot, chain, empty_loc)
+  let moved = snapshot_move_chain_only(snapshot, chain, empty_loc, moves)
   let player_loc = if chain.length() == 0 {
     empty_loc
   } else {
@@ -831,6 +844,7 @@ fn snapshot_move_chain_only(
   snapshot : Snapshot,
   chain : Array[LocatedBox],
   empty_loc : RuntimePosition,
+  moves : Array[BoxMove],
 ) -> Snapshot {
   guard chain.length() > 0 else { return snapshot }
   let spaces = snapshot.spaces.map(space => {
@@ -845,6 +859,7 @@ fn snapshot_move_chain_only(
     } else {
       empty_loc
     }
+    trace_box_move(moves, snapshot, current, destination)
     let current_space = snapshot_instance_space_id(
       snapshot,
       current.loc.instanceId,
@@ -940,17 +955,19 @@ fn snapshot_enter_space_as_player(
   snapshot : Snapshot,
   portal : LocatedBox,
   dir : Direction,
+  moves : Array[BoxMove],
 ) -> Snapshot? {
   let child_space = match portal.box.kind {
     SpaceBox(index) => index
     _ => return None
   }
-  match scan_into_space(snapshot, portal.loc, portal.box.id, child_space, dir) {
+  match scan_into_space(snapshot, portal, child_space, dir) {
     (next_snapshot, Empty(empty_loc, chain)) => {
       let next = snapshot_move_chain_only(
         { ..snapshot, instances: next_snapshot.instances, },
         chain,
         empty_loc,
+        moves,
       )
       Some(snapshot_with_player(next, entry_actor_location(chain, empty_loc)))
     }
@@ -965,20 +982,23 @@ fn snapshot_enter_space_with_box(
   carried : LocatedBox,
   portal : LocatedBox,
   dir : Direction,
+  moves : Array[BoxMove],
 ) -> Snapshot? {
   let child_space = match portal.box.kind {
     SpaceBox(index) => index
     _ => return None
   }
   let parent_fallback = { ..carried.loc, pos: carried.box.position, }
-  match scan_into_space(snapshot, portal.loc, portal.box.id, child_space, dir) {
+  match scan_into_space(snapshot, portal, child_space, dir) {
     (next_snapshot, Empty(empty_loc, child_chain)) => {
       let entry_loc = entry_actor_location(child_chain, empty_loc)
       let moved_child = snapshot_move_chain_only(
         { ..snapshot, instances: next_snapshot.instances, },
         child_chain,
         empty_loc,
+        moves,
       )
+      trace_box_move(moves, moved_child, carried, entry_loc)
       let removed_carried = snapshot_remove_located_box(moved_child, carried)
       let inserted_carried = snapshot_insert_box(
         removed_carried,
@@ -986,7 +1006,7 @@ fn snapshot_enter_space_with_box(
         { ..carried.box, position: entry_loc.pos, },
       )
       let shifted_prefix = snapshot_move_chain_only(
-        inserted_carried, prefix, parent_fallback,
+        inserted_carried, prefix, parent_fallback, moves,
       )
       Some(
         snapshot_with_player(
@@ -995,12 +1015,15 @@ fn snapshot_enter_space_with_box(
         ),
       )
     }
-    (_, Blocked(child_chain)) => {
+    (next_snapshot, Blocked(child_chain)) => {
       guard child_chain.length() > 0 else { return None }
       match compose_entities(carried.box.kind, child_chain[0].box.kind) {
         None => None
         Some(kind) => {
-          let removed_carried = snapshot_remove_located_box(snapshot, carried)
+          let removed_carried = snapshot_remove_located_box(
+            { ..snapshot, instances: next_snapshot.instances, },
+            carried,
+          )
           let removed_child = snapshot_remove_located_box(
             removed_carried,
             child_chain[0],
@@ -1010,13 +1033,27 @@ fn snapshot_enter_space_with_box(
             kind,
             position: child_chain[0].box.position,
           }
+          trace_box_move(
+            moves,
+            removed_child,
+            carried,
+            child_chain[0].loc,
+            merged_into=merged_box.id,
+          )
+          trace_box_move(
+            moves,
+            removed_child,
+            child_chain[0],
+            { ..child_chain[0].loc, arrival: None, },
+            merged_into=merged_box.id,
+          )
           let merged_snapshot = snapshot_insert_box(
             removed_child,
             child_chain[0].loc.instanceId,
             merged_box,
           )
           let shifted_prefix = snapshot_move_chain_only(
-            merged_snapshot, prefix, parent_fallback,
+            merged_snapshot, prefix, parent_fallback, moves,
           )
           Some(
             snapshot_with_player(
@@ -1035,6 +1072,7 @@ fn snapshot_try_enter_blocked_space(
   snapshot : Snapshot,
   chain : Array[LocatedBox],
   dir : Direction,
+  moves : Array[BoxMove],
 ) -> Snapshot? {
   guard chain.length() > 0 else { return None }
   let portal = chain[chain.length() - 1]
@@ -1046,7 +1084,7 @@ fn snapshot_try_enter_blocked_space(
     return None
   }
   if chain.length() == 1 {
-    snapshot_enter_space_as_player(snapshot, portal, dir)
+    snapshot_enter_space_as_player(snapshot, portal, dir, moves)
   } else {
     let prefix : Array[LocatedBox] = []
     for index in 0..<(chain.length() - 2) {
@@ -1058,6 +1096,7 @@ fn snapshot_try_enter_blocked_space(
       chain[chain.length() - 2],
       portal,
       dir,
+      moves,
     )
   }
 }
@@ -1066,6 +1105,7 @@ fn snapshot_try_enter_blocked_space(
 fn snapshot_squish_chain(
   snapshot : Snapshot,
   chain : Array[LocatedBox],
+  moves : Array[BoxMove],
 ) -> Snapshot? {
   guard chain.length() >= 2 else { return None }
   let pusher_box = chain[0]
@@ -1079,6 +1119,20 @@ fn snapshot_squish_chain(
         kind: k,
         position: pushee_box.box.position,
       }
+      trace_box_move(
+        moves,
+        snapshot,
+        pusher_box,
+        pushee_box.loc,
+        merged_into=merged_box.id,
+      )
+      trace_box_move(
+        moves,
+        snapshot,
+        pushee_box,
+        { ..pushee_box.loc, arrival: None, },
+        merged_into=merged_box.id,
+      )
       let spaces = snapshot.spaces.map(space => {
         ..space,
         boxes: space.boxes.copy(),
@@ -1122,12 +1176,21 @@ fn commit_player_move(
   model : GameModel,
   snapshot : Snapshot,
   dir : Direction,
+  moves : Array[BoxMove],
 ) -> GameModel {
   {
     snapshot: {
       ..snapshot,
       inputHistory: cons(dir, model.snapshot.inputHistory),
       moveCount: model.snapshot.moveCount + 1,
+      lastMove: Some({
+        player: trace_piece_move(
+          snapshot,
+          model.snapshot.playerLoc,
+          snapshot.playerLoc,
+        ),
+        boxes: moves,
+      }),
     },
     history: cons(model.snapshot, model.history),
     backups: model.backups,
@@ -1138,21 +1201,24 @@ fn commit_player_move(
 pub fn update_model(model : GameModel, dir : Direction) -> GameModel {
   let snapshot = model.snapshot
   let start = snapshot.playerLoc
+  let moves = []
   match scan_forward(snapshot, start, dir) {
     (scanned_snapshot, Empty(empty_loc, chain)) =>
       commit_player_move(
         model,
-        snapshot_move_box_chain(scanned_snapshot, chain, empty_loc),
+        snapshot_move_box_chain(scanned_snapshot, chain, empty_loc, moves),
         dir,
+        moves,
       ).check_win_condition()
     (scanned_snapshot, Blocked(chain)) =>
-      match snapshot_try_enter_blocked_space(scanned_snapshot, chain, dir) {
+      match
+        snapshot_try_enter_blocked_space(scanned_snapshot, chain, dir, moves) {
         Some(next_snapshot) =>
-          commit_player_move(model, next_snapshot, dir).check_win_condition()
+          commit_player_move(model, next_snapshot, dir, moves).check_win_condition()
         None =>
-          match snapshot_squish_chain(scanned_snapshot, chain) {
+          match snapshot_squish_chain(scanned_snapshot, chain, moves) {
             Some(next_snapshot) =>
-              commit_player_move(model, next_snapshot, dir).check_win_condition()
+              commit_player_move(model, next_snapshot, dir, moves).check_win_condition()
             None => model
           }
       }

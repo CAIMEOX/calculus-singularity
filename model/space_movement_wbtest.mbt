@@ -262,4 +262,78 @@ test "update_model can expand a mutually recursive outer instance" {
   assert_eq(snapshot_active_space_id(expanded.snapshot), 1)
   assert_true(expanded.snapshot.playerLoc.pos == { x: 3, y: 1, })
   assert_eq(expanded.snapshot.playerLoc.viewTrail.length(), 1)
+  guard model_last_move(expanded)
+    is Some({ player: { crossing: Some(crossing), .. }, .. }) else {
+    fail("expected a portal crossing")
+  }
+  assert_false(crossing.entering)
+  assert_true(crossing.side == LeftSide)
+  assert_eq(crossing.portal.parentSpace, 1)
+}
+
+///|
+test "cyclic sandbox records the portal even when both rooms share a space id" {
+  let start = reset_level(level_cyclic_sandbox())
+  let pushed = update_model(start, Right)
+  guard model_last_move(pushed)
+    is Some(
+      { player: { crossing: None, .. }, boxes: [{ id: "loop_a", travel, .. }], },
+    ) &&
+    travel.crossing is Some(crossing) else {
+    fail("expected A to cross the self portal while the player stays outside")
+  }
+  assert_eq(travel.from.space, travel.to.space)
+  assert_true(travel.from.instance != travel.to.instance)
+  assert_eq(crossing.portal.hostPosition.x, 3)
+  assert_true(crossing.entering && crossing.side == LeftSide)
+  assert_eq(travel.from.pos.x, 2)
+  assert_eq(travel.to.pos.x, 0)
+
+  let entered = update_model(pushed, Right)
+  guard model_last_move(entered)
+    is Some({ player: { crossing: Some(crossing), .. }, .. }) else {
+    fail("expected the player to enter the same portal")
+  }
+  assert_true(crossing.entering)
+
+  let expanded = update_model(update_model(start, Left), Left)
+  guard model_last_move(expanded)
+    is Some({ player: { crossing: Some(crossing), .. }, .. }) else {
+    fail("expected the player to exit to an outer copy")
+  }
+  assert_false(crossing.entering)
+  assert_true(crossing.side == LeftSide)
+  assert_eq(model_player_nesting_depth(expanded), 1)
+}
+
+///|
+test "a cross-portal merge can use an instance created by the move" {
+  let level = movement_test_level(
+    { space: 0, pos: { x: 0, y: 1, }, },
+    [
+      { id: "a", kind: Term(Atom("A")), position: { x: 1, y: 1, }, },
+      { id: "space_box", kind: SpaceBox(1), position: { x: 2, y: 1, }, },
+      { id: "pin", kind: Wall, position: { x: 3, y: 1, }, },
+    ],
+    [
+      { id: "b", kind: Term(Atom("B")), position: { x: 0, y: 1, }, },
+      { id: "wall", kind: Wall, position: { x: 1, y: 1, }, },
+    ],
+    {
+      top: None,
+      right: None,
+      bottom: None,
+      left: Some(opening(1, "0:space_box")),
+    },
+  )
+  let merged = update_model(reset_level(level), Right)
+  guard find_box_in_space_by_id(merged.snapshot, 1, "a-b") is Some(box) else {
+    fail("expected the merged proposition in the child room")
+  }
+  assert_true(box.kind == Term(And(Atom("A"), Atom("B"))))
+  guard model_last_move(merged) is Some({ boxes: [a, b], .. }) else {
+    fail("expected a trace for both merge inputs")
+  }
+  assert_true(a.travel.crossing is Some(_))
+  assert_true(a.mergedInto == Some("a-b") && b.mergedInto == Some("a-b"))
 }

@@ -82,69 +82,87 @@ pub fn model_space_player(model : GameModel, space_id : Int32) -> Position? {
 }
 
 ///|
-fn portal_host_position(snapshot : Snapshot, portal : PortalSpec) -> Position? {
-  for box in snapshot.spaces[portal.parentSpace].boxes {
-    if box.id == portal.hostBoxId {
-      return Some(box.position)
+fn snapshot_parent_portal(
+  snapshot : Snapshot,
+  child_space : Int32,
+) -> SpacePortal? {
+  for portal in snapshot.portals {
+    if portal.childSpace == child_space &&
+      find_box_in_space_by_id(snapshot, portal.parentSpace, portal.hostBoxId)
+      is Some(host) {
+      return Some(portal_at(portal, host.position))
+    }
+  }
+  for parent_space in 0..<snapshot.spaces.length() {
+    for box in snapshot.spaces[parent_space].boxes {
+      if box.kind is SpaceBox(index) && index == child_space {
+        return Some({
+          id: portal_id(parent_space, box.id),
+          childSpace: child_space,
+          parentSpace: parent_space,
+          hostBoxId: box.id,
+          hostPosition: box.position,
+        })
+      }
     }
   }
   None
+}
+
+///|
+/// The portals that contain the player's room, starting with its immediate parent.
+pub fn model_view_parent_portals(
+  model : GameModel,
+  limit : Int32,
+) -> Array[SpacePortal] {
+  let snapshot = model.snapshot
+  let parents = []
+  let mut space = model_player_space(model)
+  let mut trail = snapshot.playerLoc.viewTrail
+  for _ in 0..<limit {
+    let traversed = match trail {
+      More(step, tail~) if step.entering => {
+        trail = tail
+        match find_portal(snapshot.portals, step.portalId) {
+          Some(portal) if portal.childSpace == space =>
+            find_box_in_space_by_id(
+              snapshot,
+              portal.parentSpace,
+              portal.hostBoxId,
+            ).map(host => portal_at(portal, host.position))
+          _ => None
+        }
+      }
+      _ => None
+    }
+    let parent = match traversed {
+      Some(_) => traversed
+      None => {
+        trail = List([])
+        snapshot_parent_portal(snapshot, space)
+      }
+    }
+    guard parent is Some(parent) else { break }
+    parents.push(parent)
+    space = parent.parentSpace
+  }
+  parents
 }
 
 ///|
 pub fn model_parent_space(model : GameModel, child_space : Int32) -> Int32? {
-  if child_space == model_player_space(model) &&
-    model.snapshot.playerLoc.viewTrail.length() > 0 {
-    let portal_id = model.snapshot.playerLoc.viewTrail[model.snapshot.playerLoc.viewTrail.length() -
-      1]
-    match find_portal(model.snapshot.portals, portal_id) {
-      Some(portal) if child_space == portal.childSpace =>
-        return Some(portal.parentSpace)
-      _ => ()
-    }
+  if child_space == model_player_space(model) {
+    model_view_parent_portals(model, 1).get(0).map(portal => portal.parentSpace)
+  } else {
+    snapshot_parent_portal(model.snapshot, child_space).map(portal => {
+      portal.parentSpace
+    })
   }
-  for portal in model.snapshot.portals {
-    if portal.childSpace == child_space {
-      return Some(portal.parentSpace)
-    }
-  }
-  for parent_space in 0..<model.snapshot.spaces.length() {
-    for box in model.snapshot.spaces[parent_space].boxes {
-      match box.kind {
-        SpaceBox(index) if index == child_space => return Some(parent_space)
-        _ => ()
-      }
-    }
-  }
-  None
 }
 
 ///|
 pub fn model_player_host_position(model : GameModel) -> Position? {
-  if model.snapshot.playerLoc.viewTrail.length() == 0 {
-    let current_space = model_player_space(model)
-    for portal in model.snapshot.portals {
-      if portal.childSpace == current_space {
-        match portal_host_position(model.snapshot, portal) {
-          Some(pos) => return Some(pos)
-          None => ()
-        }
-      }
-    }
-    None
-  } else {
-    let portal_id = model.snapshot.playerLoc.viewTrail[model.snapshot.playerLoc.viewTrail.length() -
-      1]
-    match find_portal(model.snapshot.portals, portal_id) {
-      Some(portal) if model_player_space(model) == portal.childSpace =>
-        match portal_host_position(model.snapshot, portal) {
-          Some(pos) => return Some(pos)
-          None => ()
-        }
-      _ => ()
-    }
-    None
-  }
+  model_view_parent_portals(model, 1).get(0).map(portal => portal.hostPosition)
 }
 
 ///|

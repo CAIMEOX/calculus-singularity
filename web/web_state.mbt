@@ -29,20 +29,16 @@ using @model {
   model_to_level,
   opening,
   model_boxes,
-  model_box_space,
   model_height,
   model_input_history,
   model_is_solved,
+  model_last_move,
   model_level_id,
   model_move_count,
-  model_parent_space,
   model_player,
-  model_player_host_position,
-  model_player_nesting_depth,
+  model_player_location,
   model_player_space,
   model_space,
-  model_space_view,
-  model_space_player,
   model_targets,
   model_width,
   reset_level,
@@ -102,6 +98,7 @@ priv struct EditorModel {
 }
 
 ///|
+#derive(Eq)
 priv struct ViewportSize {
   width : Int32
   height : Int32
@@ -117,9 +114,11 @@ priv struct AppModel {
   editor : EditorModel
   customLevels : Array[Level]
   shareCode : String?
-  boardMotion : BoardMotion?
-  spaceTransition : SpaceTransition?
+  actorMotions : Array[ActorMotion]
+  cameraMotion : CameraMotion?
+  animationTime : Double
   viewport : ViewportSize
+  boardViewport : ViewportSize?
   hoveredBoxId : String?
   showBackups : Bool
   showHelp : Bool
@@ -157,8 +156,6 @@ priv struct BoardFit {
 priv struct PlayLayout {
   mode : PlayLayoutMode
   boardFit : BoardFit
-  boardWidthBudget : Int32
-  boardHeightBudget : Int32
   hudWidth : Int32
   compactHudHeight : Int32
   replayHeight : Int32
@@ -185,6 +182,7 @@ priv enum AppMsg {
   DismissNotice(Int32)
   SetHoveredBox(String?)
   ViewportChanged(ViewportSize)
+  BoardViewportChanged(ViewportSize)
   KeyDown(@common.Keyboard)
   CreateBackup
   RestoreBackup(Int32)
@@ -252,7 +250,11 @@ fn initial_editor_model() -> EditorModel {
 }
 
 ///|
-fn initial_app_model() -> AppModel {
+fn initial_app_model(
+  viewport : ViewportSize,
+  custom_levels : Array[Level],
+  solved_levels : Map[Int32, Bool],
+) -> AppModel {
   let levels = get_levels()
   let first_level = levels[0]
   {
@@ -262,17 +264,19 @@ fn initial_app_model() -> AppModel {
     currentUrl: None,
     gameModel: reset_level(first_level),
     editor: initial_editor_model(),
-    customLevels: load_saved_levels(),
+    customLevels: custom_levels,
     shareCode: None,
-    boardMotion: None,
-    spaceTransition: None,
-    viewport: initial_viewport(),
+    actorMotions: [],
+    cameraMotion: None,
+    animationTime: 0.0,
+    viewport,
+    boardViewport: None,
     hoveredBoxId: None,
     showBackups: false,
     showHelp: false,
     showLevelComplete: false,
     darkMode: false,
-    solvedLevels: load_completed_levels(),
+    solvedLevels: solved_levels,
     historyIndex: None,
     isPlaying: false,
     nextNoticeId: 0,
@@ -301,18 +305,34 @@ fn fit_board(
 ) -> BoardFit {
   let safe_width = @cmp.maximum(max_width, 1)
   let safe_height = @cmp.maximum(max_height, 1)
-  let width_from_height = safe_height * board_width / board_height
+  let width_from_height = @cmp.maximum(
+    safe_height * board_width / board_height,
+    1,
+  )
   if width_from_height <= safe_width {
     { width: width_from_height, height: safe_height, }
   } else {
-    { width: safe_width, height: safe_width * board_height / board_width, }
+    {
+      width: safe_width,
+      height: @cmp.maximum(safe_width * board_height / board_width, 1),
+    }
+  }
+}
+
+///|
+fn play_layout_mode(viewport : ViewportSize) -> PlayLayoutMode {
+  if viewport.width >= 1240 && viewport.height >= 760 {
+    Wide
+  } else {
+    Compact
   }
 }
 
 ///|
 fn derive_play_layout(model : AppModel, board : GameModel) -> PlayLayout {
   let viewport = model.viewport
-  let is_wide = viewport.width >= 1240 && viewport.height >= 760
+  let mode = play_layout_mode(viewport)
+  let is_wide = mode == Wide
   let short_height = viewport.height < 840
   let hud_width = if viewport.width >= 1500 { 332 } else { 304 }
   let compact_hud_height = if viewport.height < 760 { 172 } else { 196 }
@@ -371,18 +391,7 @@ fn derive_play_layout(model : AppModel, board : GameModel) -> PlayLayout {
   } else {
     22
   }
-  let stage_header_height = if short_height {
-    if is_wide {
-      54
-    } else {
-      46
-    }
-  } else if is_wide {
-    72
-  } else {
-    56
-  }
-  let frame_padding = if viewport.width >= 768 { 56 } else { 40 }
+  let board_margin = if viewport.width >= 768 { 40 } else { 24 }
   let main_width = @cmp.minimum(viewport.width - chrome_x, 1520)
   let main_height = viewport.height - chrome_y
   let body_height = @cmp.maximum(
@@ -399,27 +408,18 @@ fn derive_play_layout(model : AppModel, board : GameModel) -> PlayLayout {
   } else {
     body_height - compact_hud_height - section_gap
   }
-  let board_width_budget = stage_column_width - stage_padding - frame_padding
-  let board_height_budget = stage_height -
-    stage_padding -
-    frame_padding -
-    stage_header_height -
-    replay_height -
-    section_gap
+  let board_viewport = model.boardViewport.unwrap_or({
+    width: stage_column_width - stage_padding,
+    height: stage_height - stage_padding - replay_height - section_gap,
+  })
   {
-    mode: if is_wide {
-      Wide
-    } else {
-      Compact
-    },
+    mode,
     boardFit: fit_board(
       model_width(board),
       model_height(board),
-      board_width_budget,
-      board_height_budget,
+      board_viewport.width - board_margin,
+      board_viewport.height - board_margin,
     ),
-    boardWidthBudget: board_width_budget,
-    boardHeightBudget: board_height_budget,
     hudWidth: hud_width,
     compactHudHeight: compact_hud_height,
     replayHeight: replay_height,
@@ -440,16 +440,6 @@ fn derive_play_view(model : AppModel) -> PlayViewData {
     isHistoryView: is_history_view,
     layout: derive_play_layout(model, display_model),
   }
-}
-
-///|
-fn board_fit_for_layout(layout : PlayLayout, game : GameModel) -> BoardFit {
-  fit_board(
-    model_width(game),
-    model_height(game),
-    layout.boardWidthBudget,
-    layout.boardHeightBudget,
-  )
 }
 
 ///|

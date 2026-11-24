@@ -10,28 +10,28 @@ fn play_stage(
     "game-stage grid min-h-0 flex-1 p-5 xl:p-6"
   }
   let board_padding = if play.layout.shortHeight { "py-1" } else { "py-2" }
-  @html.section(
-    class=stage_class,
-    style=["grid-template-rows: minmax(0, 1fr) auto;"],
-    [
-      @html.div(
-        class="flex min-h-0 items-center justify-center overflow-visible \{board_padding}",
-        play_board_scene_view(dispatch, model, play),
+  let styles = ["grid-template-rows: minmax(0, 1fr) auto;"]
+  if play.layout.mode == Compact {
+    styles.push("min-height: 26rem;")
+  }
+  @html.section(class=stage_class, style=styles, [
+    @html.div(
+      class="flex min-h-0 items-center justify-center overflow-visible \{board_padding}",
+      play_board_scene_view(dispatch, model, play),
+    ),
+    @html.div(
+      class="shrink-0",
+      style=["min-height: \{play.layout.replayHeight}px;"],
+      replay_controls(
+        dispatch,
+        play.currentStep,
+        play.totalSteps,
+        play.isHistoryView,
+        model.isPlaying,
+        dense=play.layout.shortHeight || play.layout.mode == Compact,
       ),
-      @html.div(
-        class="shrink-0",
-        style=["min-height: \{play.layout.replayHeight}px;"],
-        replay_controls(
-          dispatch,
-          play.currentStep,
-          play.totalSteps,
-          play.isHistoryView,
-          model.isPlaying,
-          dense=play.layout.shortHeight || play.layout.mode == Compact,
-        ),
-      ),
-    ],
-  )
+    ),
+  ])
 }
 
 ///|
@@ -108,79 +108,82 @@ fn play_view(dispatch : @rabbita.Emit[AppMsg], model : AppModel) -> @html.Html {
   } else {
     play_compact_body(dispatch, model, play)
   }
-  @html.div(
-    class="\{page_class(model)} h-screen overflow-hidden overscroll-none",
-    [
-      completion_overlay(model, dispatch),
-      help_overlay(model, dispatch),
-      backup_overlay(model, dispatch),
-      @html.main_(
-        class="relative mx-auto flex h-full min-h-0 w-full max-w-[1520px] flex-col px-3 py-3 sm:px-4 sm:py-4 lg:px-6 lg:py-5",
-        [
-          @html.section(
-            class="game-panel flex min-h-0 flex-1 flex-col p-4 sm:p-5 xl:p-6",
-            [
-              @html.div(class=header_class, [
-                @html.div(class="max-w-3xl space-y-3", [
-                  @html.h1(class=title_class, current_level_name(model)),
-                  @html.p(
-                    class="max-w-2xl text-sm leading-7 text-stone-600 dark:text-stone-300",
-                    current_level_description(model),
-                  ),
-                ]),
-                @html.div(class="flex flex-wrap gap-2 self-start", [
-                  toolbar_icon_button(dispatch, OpenMenu, "≡", "Menu"),
-                  toolbar_icon_button(dispatch, OpenHelp, "?", "How To Play"),
-                  toolbar_icon_button(
-                    dispatch,
-                    ToggleDarkMode,
-                    if model.darkMode {
-                      "☼"
-                    } else {
-                      "☾"
-                    },
-                    if model.darkMode {
-                      "Light Mode"
-                    } else {
-                      "Dark Mode"
-                    },
-                  ),
-                  toolbar_icon_button(dispatch, CreateBackup, "▣", "Backup"),
-                  toolbar_icon_button(
-                    dispatch,
-                    OpenBackups,
-                    "▤",
-                    "Show Backups",
-                  ),
-                  toolbar_icon_button(dispatch, UndoMove, "↶", "Undo"),
-                  toolbar_icon_button(dispatch, ResetLevelMsg, "⟲", "Reset"),
-                  toolbar_icon_button(
-                    dispatch,
-                    ExportReplay,
-                    "↑",
-                    "Export Replay",
-                  ),
-                  toolbar_icon_button(
-                    dispatch,
-                    ImportReplay,
-                    "↓",
-                    "Import Replay",
-                  ),
-                  toolbar_icon_button(
-                    dispatch,
-                    OpenEditorFromPlay,
-                    "✎",
-                    "Open Level Editor",
-                    primary=true,
-                  ),
-                ]),
+  let page_height = if is_wide {
+    "h-screen overflow-hidden overscroll-none"
+  } else {
+    "min-h-screen"
+  }
+  let panel_height = if is_wide { "h-full" } else { "min-h-screen" }
+  @html.div(class="\{page_class(model)} \{page_height}", [
+    completion_overlay(model, dispatch),
+    help_overlay(model, dispatch),
+    backup_overlay(model, dispatch),
+    @html.main_(
+      class="relative mx-auto flex \{panel_height} min-h-0 w-full max-w-[1520px] flex-col px-3 py-3 sm:px-4 sm:py-4 lg:px-6 lg:py-5",
+      [
+        @html.section(
+          class="game-panel flex min-h-0 flex-1 flex-col p-4 sm:p-5 xl:p-6",
+          [
+            @html.div(class=header_class, [
+              @html.div(class="max-w-3xl space-y-3", [
+                @html.h1(class=title_class, current_level_name(model)),
+                @html.p(
+                  class="max-w-2xl text-sm leading-7 text-stone-600 dark:text-stone-300",
+                  current_level_description(model),
+                ),
               ]),
-              notice_view(model),
-              body,
-            ],
-          ),
-        ],
-      ),
-    ],
-  )
+              @html.div(class="flex flex-wrap gap-2 self-start", [
+                toolbar_icon_button(dispatch, OpenMenu, "≡", "Menu"),
+                toolbar_icon_button(dispatch, OpenHelp, "?", "How To Play"),
+                toolbar_icon_button(
+                  dispatch,
+                  ToggleDarkMode,
+                  if model.darkMode {
+                    "☼"
+                  } else {
+                    "☾"
+                  },
+                  if model.darkMode {
+                    "Light Mode"
+                  } else {
+                    "Dark Mode"
+                  },
+                ),
+                toolbar_icon_button(dispatch, CreateBackup, "▣", "Backup"),
+                toolbar_icon_button(
+                  dispatch,
+                  OpenBackups,
+                  "▤",
+                  "Show Backups",
+                ),
+                toolbar_icon_button(dispatch, UndoMove, "↶", "Undo"),
+                toolbar_icon_button(dispatch, ResetLevelMsg, "⟲", "Reset"),
+                toolbar_icon_button(
+                  dispatch,
+                  ExportReplay,
+                  "↑",
+                  "Export Replay",
+                ),
+                toolbar_icon_button(
+                  dispatch,
+                  ImportReplay,
+                  "↓",
+                  "Import Replay",
+                ),
+                toolbar_icon_button(
+                  dispatch,
+                  OpenEditorFromPlay,
+                  "✎",
+                  "Open Level Editor",
+                  primary=true,
+                ),
+              ]),
+            ]),
+            notice_view(model),
+            body,
+          ],
+        ),
+      ],
+    ),
+  ])
 }

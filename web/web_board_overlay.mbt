@@ -1,148 +1,114 @@
 ///|
-fn board_entity_translate(piece : BoardRenderPiece) -> String {
-  "transform: translate(\{piece.translateX}%, \{piece.translateY}%);"
-}
+const ROOM_CELL_SIZE = 48
 
 ///|
-fn board_entity_scale(piece : BoardRenderPiece) -> String {
-  "transform: scale(\{piece.scaleX}, \{piece.scaleY});"
-}
-
-///|
-fn board_ghost_transform(ghost : BoardRenderGhost) -> String {
-  "transform: translate(\{ghost.translateX}%, \{ghost.translateY}%) scale(\{ghost.scaleX}, \{ghost.scaleY}); opacity: \{ghost.opacity};"
-}
-
-///|
-fn board_entity_slot_style(piece : BoardRenderPiece) -> Array[String] {
-  let z_index = if piece.isPlayer { 3 } else if piece.hovered { 2 } else { 1 }
+fn actor_style(
+  pose : ActorPose,
+  layer : Int32,
+  projected_cell : Double,
+) -> Array[String] {
+  let cell = ROOM_CELL_SIZE.to_double()
+  let detail = (90.0 / (projected_cell * pose.size)).min(1.0)
   [
-    "grid-column: \{piece.x + 1};",
-    "grid-row: \{piece.y + 1};",
-    "z-index: \{z_index};",
+    "width: \{ROOM_CELL_SIZE}px; height: \{ROOM_CELL_SIZE}px;",
+    "transform: translate(\{(pose.x - 0.5) * cell}px, \{(pose.y - 0.5) * cell}px) scale(\{pose.size});",
+    "z-index: \{layer};",
+    "--play-actor-ink: \{lerp(0.18, 1.0, detail)}; --play-actor-glyph: \{detail};",
   ]
 }
 
 ///|
-fn board_ghost_slot_style(ghost : BoardRenderGhost) -> Array[String] {
-  ["grid-column: \{ghost.x + 1};", "grid-row: \{ghost.y + 1};", "z-index: 2;"]
-}
-
-///|
-fn board_entity_view(
-  piece : BoardRenderPiece,
+fn room_actor_view(
+  id : String,
+  kind : EntityKind?,
+  pose : ActorPose,
+  projected_cell : Double,
   dispatch : @rabbita.Emit[AppMsg],
-  thumbnail~ : @html.Html? = None,
+  interactive : Bool,
+  hovered : Bool,
+  animated : Bool,
+  child~ : @html.Html? = None,
 ) -> @html.Html {
-  let translate_style = [board_entity_translate(piece)]
-  let scale_style = [board_entity_scale(piece)]
-  if piece.isPlayer {
-    @html.div(
-      class="board-entity-slot board-entity-slot--player",
-      style=board_entity_slot_style(piece),
-      [
-        @html.div(
-          class="board-entity-anchor board-entity-motion",
-          style=translate_style,
-          [
-            @html.div(
-              class="player-marker board-entity-scale",
-              style=scale_style,
-              @html.span(class="player-symbol", "λ"),
-            ),
-          ],
-        ),
-      ],
-    )
+  let layer = if kind is Some(SpaceBox(_)) {
+    1
+  } else if animated || kind is None {
+    3
   } else {
-    let kind = match piece.kind {
-      Some(kind) => kind
-      None => Wall
-    }
-    let attrs = @html.Attrs::build()
-      .on_mouseenter(_ => dispatch(SetHoveredBox(Some(piece.id))))
-      .on_mouseleave(_ => dispatch(SetHoveredBox(None)))
-    @html.div(class="board-entity-slot", style=board_entity_slot_style(piece), [
+    2
+  }
+  let attrs = @html.Attrs::build().attribute("data-piece", id)
+  let body = match kind {
+    None =>
+      @html.div(class="player-marker", @html.span(class="player-symbol", "λ"))
+    Some(kind) => {
+      let crate_attrs = @html.Attrs::build()
+      if interactive {
+        ignore(
+          crate_attrs.on_mouseenter(_ => dispatch(SetHoveredBox(Some(id)))),
+        )
+        ignore(crate_attrs.on_mouseleave(_ => dispatch(SetHoveredBox(None))))
+      }
+      let classes = crate_class(kind, hovered)
+      let classes = if interactive {
+        "\{classes} play-room-crate--interactive"
+      } else {
+        classes
+      }
       @html.div(
-        class="board-entity-anchor board-entity-motion",
-        style=translate_style,
-        [
-          @html.div(
-            class="\{crate_class(kind, piece.hovered)} board-entity-scale",
-            style=scale_style,
-            attrs~,
-            compact_entity_view(kind, thumbnail~),
-          ),
-        ],
-      ),
-    ])
-  }
-}
-
-///|
-fn board_ghost_view(ghost : BoardRenderGhost) -> @html.Html {
-  @html.div(
-    class="board-entity-slot board-entity-slot--ghost",
-    style=board_ghost_slot_style(ghost),
-    [
-      @html.div(
-        class="\{crate_class(ghost.kind, false)} board-entity-motion board-merge-ghost",
-        style=[board_ghost_transform(ghost)],
-        entity_badge(ghost.kind, compact=true),
-      ),
-    ],
-  )
-}
-
-///|
-fn board_entity_layer(
-  game : GameModel,
-  hovered_box_id : String?,
-  dispatch : @rabbita.Emit[AppMsg],
-  motion : BoardMotion?,
-  width : Int32,
-  height : Int32,
-  show_player~ : Bool = true,
-) -> @html.Html {
-  let pieces : Map[String, @html.Html] = Map([])
-  for piece in board_render_pieces(game, hovered_box_id, motion, show_player~) {
-    let thumbnail = match piece.kind {
-      Some(SpaceBox(index)) => model_space_thumbnail_view(game, index, 2)
-      _ => None
+        class=classes,
+        attrs=crate_attrs,
+        compact_entity_view(kind, thumbnail=child),
+      )
     }
-    pieces[piece.id] = board_entity_view(piece, dispatch, thumbnail~)
-  }
-  for ghost in merge_ghosts(motion) {
-    pieces[ghost.id] = board_ghost_view(ghost)
-  }
-  for ghost in transfer_ghosts(motion) {
-    pieces[ghost.id] = board_ghost_view(ghost)
   }
   @html.div(
-    class="board-overlay-grid absolute inset-0 grid gap-px",
-    style=[
-      "grid-template-columns: repeat(\{width}, minmax(0, 1fr));",
-      "grid-template-rows: repeat(\{height}, minmax(0, 1fr));",
-    ],
-    pieces,
+    class="play-room-actor",
+    style=actor_style(pose, layer, projected_cell),
+    attrs~,
+    body,
   )
 }
 
 ///|
-fn board_overlay_view(
-  game : GameModel,
-  hovered_box_id : String?,
-  dispatch : @rabbita.Emit[AppMsg],
-  motion : BoardMotion?,
-  show_player~ : Bool = true,
+fn room_opening_marker(
+  side : SpaceSide,
+  opening : SpaceOpening,
+  room : Space,
 ) -> @html.Html {
-  board_entity_layer(
-    game,
-    hovered_box_id,
-    dispatch,
-    motion,
-    model_width(game),
-    model_height(game),
-    show_player~,
-  )
+  let size = ROOM_CELL_SIZE.to_double()
+  let along = (opening.offset.to_double() + 0.18) * size
+  let across = (room.width - 1) * ROOM_CELL_SIZE
+  let bottom = (room.height - 1) * ROOM_CELL_SIZE
+  let style = match side {
+    TopSide =>
+      ["left: \{along}px; top: 0; width: \{size * 0.64}px; height: 3px;"]
+    BottomSide =>
+      [
+        "left: \{along}px; top: \{bottom + ROOM_CELL_SIZE - 3}px; width: \{size * 0.64}px; height: 3px;",
+      ]
+    LeftSide =>
+      ["left: 0; top: \{along}px; width: 3px; height: \{size * 0.64}px;"]
+    RightSide =>
+      [
+        "left: \{across + ROOM_CELL_SIZE - 3}px; top: \{along}px; width: 3px; height: \{size * 0.64}px;",
+      ]
+  }
+  @html.div(class="play-room-opening", style~, empty_children)
+}
+
+///|
+fn room_opening_markers(room : Space) -> Array[@html.Html] {
+  let markers = []
+  let sides : Array[(SpaceSide, SpaceOpening?, Int32)] = [
+    (TopSide, room.openings.top, room.width),
+    (RightSide, room.openings.right, room.height),
+    (BottomSide, room.openings.bottom, room.width),
+    (LeftSide, room.openings.left, room.height),
+  ]
+  for (side, opening, limit) in sides {
+    if opening is Some(opening) && opening.offset >= 0 && opening.offset < limit {
+      markers.push(room_opening_marker(side, opening, room))
+    }
+  }
+  markers
 }

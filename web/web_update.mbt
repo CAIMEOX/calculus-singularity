@@ -195,10 +195,21 @@ fn import_level(
 fn finalize_update(
   prev : AppModel,
   result : (@rabbita.Cmd, AppModel),
+  msg : AppMsg,
 ) -> (@rabbita.Cmd, AppModel) {
   let (cmd, next) = result
-  let next = sync_board_motion(prev, next)
-  let next = sync_space_transition(prev, next)
+  let next = match msg {
+    AnimationFrame(_) => next
+    RouteChanged(_)
+    | ResetLevelMsg
+    | RestoreBackup(_)
+    | ReplayImportLoaded(_) if !physical_equal(prev.gameModel, next.gameModel) =>
+      clear_scene_motion(next)
+    KeyDown(keyboard) if (keyboard.key() == "r" || keyboard.key() == "R") &&
+      !physical_equal(prev.gameModel, next.gameModel) =>
+      clear_scene_motion(next)
+    _ => sync_scene_motion(prev, next, animation_now())
+  }
   let completed_now = prev.viewMode == Play &&
     next.viewMode == Play &&
     !model_is_solved(prev.gameModel) &&
@@ -302,7 +313,23 @@ fn app_update(
       ToggleDarkMode => no_cmd({ ..model, darkMode: !model.darkMode, })
       DismissNotice(notice_id) => no_cmd(dismiss_notice(model, notice_id))
       SetHoveredBox(box_id) => no_cmd({ ..model, hoveredBoxId: box_id, })
-      ViewportChanged(viewport) => no_cmd({ ..model, viewport, })
+      ViewportChanged(viewport) =>
+        no_cmd({
+          ..model,
+          viewport,
+          boardViewport: if play_layout_mode(viewport) ==
+            play_layout_mode(model.viewport) {
+            model.boardViewport
+          } else {
+            None
+          },
+        })
+      BoardViewportChanged(size) =>
+        if model.viewMode == Play && model.boardViewport != Some(size) {
+          no_cmd({ ..model, boardViewport: Some(size), })
+        } else {
+          no_cmd(model)
+        }
       KeyDown(keyboard) => no_cmd(handle_keydown(model, keyboard))
       CreateBackup =>
         show_notice(
@@ -648,6 +675,7 @@ fn app_update(
       EditorImportFailed(err) =>
         show_notice(dispatch, model, Error, "Level import failed: \{err}")
     },
+    msg,
   )
   (next, cmd)
 }
@@ -676,11 +704,17 @@ fn app_subscriptions(
   ]
   if model.viewMode == Play {
     subs.push(@sub.on_key_down(dispatch.map(keyboard => KeyDown(keyboard))))
+    subs.push(
+      observe_board_viewport(
+        play_layout_mode(model.viewport),
+        dispatch.map(size => BoardViewportChanged(size)),
+      ),
+    )
   }
   if model.isPlaying {
     subs.push(@sub.every(300, dispatch(ReplayTick)))
   }
-  if model.boardMotion is Some(_) || model.spaceTransition is Some(_) {
+  if !model.actorMotions.is_empty() || model.cameraMotion is Some(_) {
     subs.push(
       @sub.on_animation_frame(
         dispatch.map(timestamp => AnimationFrame(timestamp)),
