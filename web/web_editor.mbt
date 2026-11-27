@@ -80,7 +80,12 @@ fn edit_view(dispatch : @rabbita.Emit[AppMsg], model : AppModel) -> @html.Html {
             @html.div(class="flex min-h-0 flex-col", [
               @html.section(
                 class="game-stage flex min-h-0 flex-1 items-center justify-center p-4 md:p-6",
-                editor_grid_view(model.editor, dispatch, fit=Some(board_fit)),
+                editor_grid_view(
+                  model.editor,
+                  dispatch,
+                  dark=model.darkMode,
+                  fit=Some(board_fit),
+                ),
               ),
             ]),
             @html.aside(class="min-h-0 overflow-hidden", [

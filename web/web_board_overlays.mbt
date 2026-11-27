@@ -25,18 +25,27 @@ fn backup_overlay(
     class="fixed inset-0 z-40 flex items-center justify-center bg-stone-950/60 px-4",
     [
       @html.div(
-        class="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl dark:bg-stone-900",
+        id="play-backups-dialog",
+        class="play-secondary-dialog w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl dark:bg-stone-900",
+        attrs=@html.Attrs::build()
+          .attribute("role", "dialog")
+          .aria_modal("true")
+          .aria_label("Backups"),
         [
           @html.div(class="mb-4 flex items-center justify-between", [
             @html.p(
               class="text-lg font-semibold text-stone-900 dark:text-stone-100",
               "Backups",
             ),
-            @html.button(
-              class="rounded-lg border border-stone-200 px-3 py-2 text-sm dark:border-stone-700",
-              on_click=dispatch(CloseBackups),
-              "Close",
-            ),
+            @html.div(class="flex flex-wrap gap-2", [
+              play_panel_button(
+                dispatch,
+                CreateBackup,
+                "Save backup",
+                primary=true,
+              ),
+              play_panel_button(dispatch, CloseBackups, "Close"),
+            ]),
           ]),
           if backups.length() == 0 {
             @html.div(
@@ -91,7 +100,12 @@ fn completion_overlay(
     class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/60 px-4",
     [
       @html.div(
-        class="w-full max-w-md border border-stone-300 bg-white p-6 shadow-xl dark:border-stone-700 dark:bg-stone-900",
+        id="play-completion-dialog",
+        class="play-secondary-dialog w-full max-w-md border border-stone-300 bg-white p-6 shadow-xl dark:border-stone-700 dark:bg-stone-900",
+        attrs=@html.Attrs::build()
+          .attribute("role", "dialog")
+          .aria_modal("true")
+          .aria_label("Level complete"),
         [
           @html.div(class="space-y-2", [
             @html.p(
@@ -156,7 +170,12 @@ fn help_overlay(
     class="fixed inset-0 z-40 flex items-center justify-center bg-stone-950/60 px-4",
     [
       @html.div(
-        class="w-full max-w-xl border border-stone-300 bg-white p-6 shadow-xl dark:border-stone-700 dark:bg-stone-900",
+        id="play-help-dialog",
+        class="play-secondary-dialog w-full max-w-xl border border-stone-300 bg-white p-6 shadow-xl dark:border-stone-700 dark:bg-stone-900",
+        attrs=@html.Attrs::build()
+          .attribute("role", "dialog")
+          .aria_modal("true")
+          .aria_label("How to play"),
         [
           @html.div(class="mb-5 flex items-center justify-between gap-4", [
             @html.div(class="space-y-1", [

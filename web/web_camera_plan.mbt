@@ -18,6 +18,7 @@ priv struct ActorPose {
 ///|
 priv struct CameraMotion {
   from : RoomProjection
+  fromActorCell : Double
   startedAt : Double
 }
 
@@ -144,13 +145,7 @@ fn resting_camera(
 }
 
 ///|
-fn current_camera(
-  model : AppModel,
-  game : GameModel,
-  fit : BoardFit,
-  has_parent : Bool,
-) -> RoomProjection {
-  let target = resting_camera(game, fit, has_parent)
+fn current_camera(model : AppModel, target : RoomProjection) -> RoomProjection {
   match model.cameraMotion {
     Some(camera) =>
       interpolate_camera(
@@ -159,6 +154,21 @@ fn current_camera(
         elapsed_fraction(model.animationTime, camera.startedAt, CAMERA_DURATION),
       )
     None => target
+  }
+}
+
+///|
+fn actor_reference_cell(model : AppModel, resting_cell : Double) -> Double {
+  match model.cameraMotion {
+    Some(camera) => {
+      let progress = elapsed_fraction(
+        model.animationTime,
+        camera.startedAt,
+        CAMERA_DURATION,
+      )
+      lerp(camera.fromActorCell, resting_cell, ease_in_out(progress))
+    }
+    None => resting_cell
   }
 }
 
@@ -173,13 +183,12 @@ fn camera_after_crossing(
   guard model_space(next_game, crossing.portal.childSpace) is Some(child) else {
     return None
   }
-  let layout = derive_play_layout(previous, previous_game)
-  let from = current_camera(
-    previous,
+  let previous_rest = resting_camera(
     previous_game,
-    layout.boardFit,
+    fit_play_board(previous, previous_game),
     @model.model_view_parent_portals(previous_game, 1).length() > 0,
   )
+  let from = current_camera(previous, previous_rest)
   let host = displayed_portal_host(previous, crossing.portal)
   let child_local = room_inside_host(host, child.width, child.height)
   Some({
@@ -188,6 +197,7 @@ fn camera_after_crossing(
     } else {
       from.parent_room(child_local)
     },
+    fromActorCell: actor_reference_cell(previous, previous_rest.cell),
     startedAt: timestamp,
   })
 }

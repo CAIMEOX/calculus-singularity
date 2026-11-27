@@ -8,10 +8,14 @@ priv struct EditorCellPlan {
 ///|
 fn derive_editor_cell_plans(
   editor : EditorModel,
+  dark : Bool,
 ) -> (Int32, Int32, Array[EditorCellPlan]) {
   let level = editor.level
   let space_id = editor_space_id(editor)
   let space = editor_space(editor)
+  let parameter_box = level
+    .room_abstraction(space_id)
+    .bind(abstraction => abstraction.parameterBoxId)
   let width = space.width
   let height = space.height
   let player = if level.playerStartLoc.space == space_id {
@@ -63,13 +67,18 @@ fn derive_editor_cell_plans(
           } else {
             let thumbnail = match b.kind {
               SpaceBox(index) =>
-                level_space_thumbnail_view(editor.level, index, 1)
+                level_space_thumbnail_view(editor.level, index, 1, dark)
               _ => None
             }
             cell_children.push(
               @html.div(
                 class=crate_class(b.kind, false),
-                compact_entity_view(b.kind, thumbnail~),
+                compact_entity_view(
+                  b.kind,
+                  dark,
+                  thumbnail~,
+                  parameter=parameter_box == Some(b.id),
+                ),
               ),
             )
           }
@@ -77,10 +86,7 @@ fn derive_editor_cell_plans(
       }
       if is_player {
         cell_children.push(
-          @html.div(
-            class="player-marker",
-            @html.span(class="player-symbol", "λ"),
-          ),
+          @html.div(class="player-marker", player_texture_view(dark)),
         )
       }
       let class_name = "cursor-pointer hover:ring-1 hover:ring-stone-500/60 " +
@@ -106,9 +112,10 @@ fn editor_cell_view(
 fn editor_grid_view(
   editor : EditorModel,
   dispatch : @rabbita.Emit[AppMsg],
+  dark~ : Bool,
   fit~ : BoardFit? = None,
 ) -> @html.Html {
-  let (width, height, plans) = derive_editor_cell_plans(editor)
+  let (width, height, plans) = derive_editor_cell_plans(editor, dark)
   let cells = plans.map(plan => editor_cell_view(dispatch, plan))
   board_grid_shell_with_size(
     width,

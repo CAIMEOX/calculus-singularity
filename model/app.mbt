@@ -125,6 +125,31 @@ fn wall_box(id : String, x : Int32, y : Int32) -> Box {
 }
 
 ///|
+fn opening_at(door : SpaceOpening?, coordinate : Int32) -> Bool {
+  door is Some({ offset, .. }) && offset == coordinate
+}
+
+///|
+fn walled_room(room : Space) -> Space {
+  let last_x = room.width - 1
+  let last_y = room.height - 1
+  let border = []
+  for y in 0..<room.height {
+    for x in 0..<room.width {
+      let edge = x == 0 || x == last_x || y == 0 || y == last_y
+      let doorway = (x == 0 && opening_at(room.openings.left, y)) ||
+        (x == last_x && opening_at(room.openings.right, y)) ||
+        (y == 0 && opening_at(room.openings.top, x)) ||
+        (y == last_y && opening_at(room.openings.bottom, x))
+      if edge && !doorway {
+        border.push(wall_box("rim_\{x}_\{y}", x, y))
+      }
+    }
+  }
+  { ..room, boxes: [..border, ..room.boxes], }
+}
+
+///|
 fn term_box(id : String, formula : Formula, x : Int32, y : Int32) -> Box {
   { id, kind: Term(formula), position: pos(x, y), }
 }
@@ -656,7 +681,7 @@ fn level_spacebox_sandbox() -> Level {
   make_space_level(
     15,
     "SpaceBox Sandbox",
-    "Push the room-box to its target. Nested entry is not enabled yet.",
+    "Push the room-box onto its outline. The marked doorways lead inside.",
     0,
     { space: 0, pos: pos(1, 1), },
     [
@@ -691,7 +716,7 @@ fn level_spacebox_sandbox() -> Level {
           },
         ],
       },
-      {
+      walled_room({
         width: 5,
         height: 5,
         openings: {
@@ -701,12 +726,11 @@ fn level_spacebox_sandbox() -> Level {
           left: Some(opening(2, "0:space_1_box")),
         },
         boxes: [
-          wall_box("inner_wall", 4, 0),
           term_box("inner_a", atom("A"), 1, 1),
           token_box("inner_pi1", Pi1, 3, 3),
         ],
         targets: [],
-      },
+      }),
     ],
   )
 }
@@ -716,21 +740,21 @@ fn level_nested_space_stack() -> Level {
   make_space_level(
     16,
     "Nested Stack",
-    "Four nested space boxes for recursive thumbnail testing.",
+    "Enter four nested rooms through their left doorways, then push Q onto its outline.",
     0,
-    { space: 0, pos: pos(1, 1), },
+    { space: 0, pos: pos(2, 2), },
     [
-      {
-        width: 6,
-        height: 3,
+      walled_room({
+        width: 8,
+        height: 5,
         openings: { top: None, right: None, bottom: None, left: None, },
         boxes: [
-          space_box("space_1_box", 1, 5, 1),
-          term_box("root_r", atom("R"), 2, 0),
+          space_box("space_1_box", 1, 6, 2),
+          term_box("root_r", atom("R"), 3, 1),
         ],
         targets: [],
-      },
-      {
+      }),
+      walled_room({
         width: 5,
         height: 5,
         openings: {
@@ -740,12 +764,12 @@ fn level_nested_space_stack() -> Level {
           left: Some(opening(2, "0:space_1_box")),
         },
         boxes: [
-          space_box("space_2_box", 2, 4, 2),
+          space_box("space_2_box", 2, 3, 2),
           term_box("inner_a", atom("A"), 2, 1),
         ],
         targets: [],
-      },
-      {
+      }),
+      walled_room({
         width: 5,
         height: 5,
         openings: {
@@ -755,12 +779,12 @@ fn level_nested_space_stack() -> Level {
           left: Some(opening(2, "1:space_2_box")),
         },
         boxes: [
-          space_box("space_3_box", 3, 4, 2),
+          space_box("space_3_box", 3, 3, 2),
           token_box("inner_pi1", Pi1, 2, 1),
         ],
         targets: [],
-      },
-      {
+      }),
+      walled_room({
         width: 5,
         height: 5,
         openings: {
@@ -770,12 +794,12 @@ fn level_nested_space_stack() -> Level {
           left: Some(opening(2, "2:space_3_box")),
         },
         boxes: [
-          space_box("space_4_box", 4, 4, 2),
+          space_box("space_4_box", 4, 3, 2),
           token_box("inner_pi2", Pi2, 2, 3),
         ],
         targets: [],
-      },
-      {
+      }),
+      walled_room({
         width: 5,
         height: 5,
         openings: {
@@ -785,8 +809,8 @@ fn level_nested_space_stack() -> Level {
           left: Some(opening(2, "3:space_4_box")),
         },
         boxes: [term_box("deep_q", atom("Q"), 2, 2)],
-        targets: [goal("deep_goal", atom("Q"), 4, 2)],
-      },
+        targets: [goal("deep_goal", atom("Q"), 3, 2)],
+      }),
     ],
   )
 }
@@ -796,7 +820,7 @@ fn level_cyclic_sandbox() -> Level {
   make_space_level(
     17,
     "Cyclic Sandbox",
-    "A self-referential room. Push A through the loop and climb into the upper chamber.",
+    "The left doorway leads to the tile immediately left of the room-box. Move the room-box to guide A into the upper chamber.",
     0,
     { space: 0, pos: pos(1, 3), },
     [
@@ -846,6 +870,56 @@ fn level_cyclic_sandbox() -> Level {
 }
 
 ///|
+fn level_lambda_abstraction() -> Level {
+  let parameter = conj(atom("A"), atom("B"))
+  let result = atom("A")
+  let vestibule_walls = [wall_box("projection_stop", 5, 4)]
+  for y in 1..<3 {
+    for x in 3..<6 {
+      vestibule_walls.push(wall_box("vestibule_\{x}_\{y}", x, y))
+    }
+  }
+  for y in 3..<6 {
+    vestibule_walls.push(wall_box("vestibule_1_\{y}", 1, y))
+  }
+  make_space_level(
+    18,
+    "λ Abstraction",
+    "Enter from the left and combine the x box with π₁. Bring the outer A ∧ B against the room's solid top face to merge the two boxes into A.",
+    0,
+    { space: 0, pos: pos(3, 3), },
+    [
+      walled_room({
+        width: 7,
+        height: 5,
+        openings: closed_space_openings(),
+        boxes: [
+          wall_box("pin_right", 5, 3),
+          space_box("projection_room", 1, 4, 3),
+          term_box("outer_argument", parameter, 4, 2),
+        ],
+        targets: [goal("outer_result", result, 4, 3)],
+      }),
+      walled_room({
+        width: 7,
+        height: 7,
+        openings: {
+          ..closed_space_openings(),
+          left: Some(opening(2, "0:projection_room")),
+        },
+        boxes: [
+          ..vestibule_walls,
+          term_box("assumption", parameter, 3, 4),
+          token_box("projection", Pi1, 4, 4),
+        ],
+        targets: [],
+      }),
+    ],
+    abstractions=[{ space: 1, parameter, parameterBoxId: Some("assumption"), }],
+  )
+}
+
+///|
 let levels : Array[Level] = [
   level_axiom(),
   level_introduction_and(),
@@ -864,6 +938,7 @@ let levels : Array[Level] = [
   level_spacebox_sandbox(),
   level_nested_space_stack(),
   level_cyclic_sandbox(),
+  level_lambda_abstraction(),
 ]
 
 ///|

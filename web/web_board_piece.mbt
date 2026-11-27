@@ -5,6 +5,7 @@ priv struct SpaceThumbnail {
   boxes : Array[Box]
   targets : Array[Target]
   player : Position?
+  parameterBoxId : String?
 }
 
 ///|
@@ -16,6 +17,9 @@ fn level_space_thumbnail(level : Level, space_id : Int32) -> SpaceThumbnail? {
       height: space.height,
       boxes: space.boxes,
       targets: space.targets,
+      parameterBoxId: level
+      .room_abstraction(space_id)
+      .bind(abstraction => abstraction.parameterBoxId),
       player: if level.playerStartLoc.space == space_id {
         Some(level.playerStartLoc.pos)
       } else {
@@ -32,6 +36,7 @@ fn level_space_thumbnail_view(
   level : Level,
   space_id : Int32,
   depth : Int32,
+  dark : Bool,
 ) -> @html.Html? {
   match level_space_thumbnail(level, space_id) {
     Some(thumbnail) => {
@@ -47,7 +52,9 @@ fn level_space_thumbnail_view(
                   depth - 1
                 }
                 match
-                  level_space_thumbnail_view(level, child_space, child_depth) {
+                  level_space_thumbnail_view(
+                    level, child_space, child_depth, dark,
+                  ) {
                   Some(view) => nested_views[child_space] = view
                   None => ()
                 }
@@ -56,7 +63,7 @@ fn level_space_thumbnail_view(
           }
         }
       }
-      Some(render_space_thumbnail(space_id, thumbnail, nested_views~))
+      Some(render_space_thumbnail(thumbnail, dark, nested_views~))
     }
     None => None
   }
@@ -152,34 +159,12 @@ fn entity_symbol_class(kind : EntityKind) -> String {
     SpaceBox(index) if index >= 10 => "board-kind-symbol--wide"
     _ => "board-kind-symbol--single"
   }
-  let tone_class = match kind {
-    Wall => "board-kind-symbol--wall"
-    Term(Atom(_)) => "board-kind-symbol--atom"
-    Term(Implication(_, _)) => "board-kind-symbol--implication"
-    Term(And(_, _)) => "board-kind-symbol--and"
-    Term(Or(_, _)) => "board-kind-symbol--or"
-    Term(Neg(_)) => "board-kind-symbol--neg"
-    Token(Pi1) => "board-kind-symbol--pi1"
-    Token(Pi2) => "board-kind-symbol--pi2"
-    SpaceBox(_) => "board-kind-symbol--space"
-  }
-  "board-kind-symbol \{size_class} \{tone_class}"
+  "board-kind-symbol \{size_class} board-kind-symbol--\{tile_role(kind)}"
 }
 
 ///|
 fn entity_pill_class(kind : EntityKind) -> String {
-  let tone_class = match kind {
-    Wall => "logic-kind-pill--wall"
-    Term(Atom(_)) => "logic-kind-pill--atom"
-    Term(Implication(_, _)) => "logic-kind-pill--implication"
-    Term(And(_, _)) => "logic-kind-pill--and"
-    Term(Or(_, _)) => "logic-kind-pill--or"
-    Term(Neg(_)) => "logic-kind-pill--neg"
-    Token(Pi1) => "logic-kind-pill--pi1"
-    Token(Pi2) => "logic-kind-pill--pi2"
-    SpaceBox(_) => "logic-kind-pill--space"
-  }
-  "logic-kind-pill \{tone_class}"
+  "logic-kind-pill logic-kind-pill--\{tile_role(kind)}"
 }
 
 ///|
@@ -209,8 +194,8 @@ fn space_thumb_cell_class(
 
 ///|
 fn render_space_thumbnail(
-  index : Int32,
   thumbnail : SpaceThumbnail,
+  dark : Bool,
   nested_views~ : Map[Int32, @html.Html] = Map([]),
 ) -> @html.Html {
   let lookup = build_board_lookup(
@@ -251,17 +236,18 @@ fn render_space_thumbnail(
                 None =>
                   cell_children.push(
                     @html.div(class=space_thumb_piece_class(b.kind), [
-                      @html.span(
-                        class="space-thumb-symbol",
-                        entity_symbol(b.kind),
-                      ),
+                      tile_texture_view(b.kind, dark),
                     ]),
                   )
               }
             kind =>
               cell_children.push(
                 @html.div(class=space_thumb_piece_class(kind), [
-                  @html.span(class="space-thumb-symbol", entity_symbol(kind)),
+                  tile_texture_view(
+                    kind,
+                    dark,
+                    parameter=thumbnail.parameterBoxId == Some(b.id),
+                  ),
                 ]),
               )
           }
@@ -270,9 +256,7 @@ fn render_space_thumbnail(
       match thumbnail.player {
         Some(player_pos) if player_pos == pos =>
           cell_children.push(
-            @html.div(class="space-thumb-piece space-thumb-piece--player", [
-              @html.span(class="space-thumb-player-symbol", "λ"),
-            ]),
+            @html.div(class="space-thumb-piece", player_texture_view(dark)),
           )
         _ => ()
       }
@@ -284,7 +268,6 @@ fn render_space_thumbnail(
       )
     }
   }
-  let _ = index
   @html.div(
     class="space-thumb-grid",
     style=[
@@ -298,27 +281,19 @@ fn render_space_thumbnail(
 ///|
 fn compact_entity_view(
   kind : EntityKind,
+  dark : Bool,
   thumbnail~ : @html.Html? = None,
+  parameter~ : Bool = false,
 ) -> @html.Html {
   match (kind, thumbnail) {
     (SpaceBox(_), Some(space_thumb)) => space_thumb
-    _ => entity_badge(kind, compact=true)
+    _ => tile_texture_view(kind, dark, parameter~)
   }
 }
 
 ///|
 fn entity_tone_class(kind : EntityKind) -> String {
-  match kind {
-    Term(Atom(_)) => "board-crate--atom"
-    Term(Implication(_, _)) => "board-crate--implication"
-    Term(And(_, _)) => "board-crate--and"
-    Term(Or(_, _)) => "board-crate--or"
-    Term(Neg(_)) => "board-crate--neg"
-    Token(Pi1) => "board-crate--pi1"
-    Token(Pi2) => "board-crate--pi2"
-    SpaceBox(_) => "board-crate--space"
-    Wall => "board-crate--wall"
-  }
+  "board-crate--\{tile_role(kind)}"
 }
 
 ///|

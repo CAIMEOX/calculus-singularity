@@ -126,6 +126,24 @@ fn opening_input(
 }
 
 ///|
+fn editor_size_field(
+  dispatch : @rabbita.Emit[AppMsg],
+  label : String,
+  axis : Dim,
+  size : Int32,
+) -> @html.Html {
+  editor_meta_field(
+    label,
+    @html.input(
+      class="w-full border border-stone-300/70 bg-white/70 px-3 py-2 text-center text-sm font-medium text-stone-900 outline-none transition focus:border-stone-900 dark:border-stone-700 dark:bg-stone-900/60 dark:text-stone-100 dark:focus:border-stone-100",
+      value="\{size}",
+      attrs=@html.Attrs::build().aria_label(label),
+      on_change=dispatch.map(value => EditorResize(axis, value)),
+    ),
+  )
+}
+
+///|
 fn editor_board_panel(
   dispatch : @rabbita.Emit[AppMsg],
   model : AppModel,
@@ -134,6 +152,7 @@ fn editor_board_panel(
   let space_id = editor_space_id(model.editor)
   let space = editor_space(model.editor)
   let player = level.playerStartLoc
+  let square = level.space_is_box(space_id)
   @html.section(class="game-sidebar-card p-3", [
     @html.div(class="mb-3 flex items-center justify-between gap-3", [
       @html.p(
@@ -149,37 +168,38 @@ fn editor_board_panel(
         },
       ),
     ]),
-    @html.div(class="grid grid-cols-2 gap-3", [
-      editor_meta_field(
-        "Width",
-        @html.input(
-          class="w-full border border-stone-300/70 bg-white/70 px-3 py-2 text-center text-sm font-medium text-stone-900 outline-none transition focus:border-stone-900 dark:border-stone-700 dark:bg-stone-900/60 dark:text-stone-100 dark:focus:border-stone-100",
-          value="\{space.width}",
-          on_change=dispatch.map(value => EditorResize(X, value)),
-        ),
-      ),
-      editor_meta_field(
-        "Height",
-        @html.input(
-          class="w-full border border-stone-300/70 bg-white/70 px-3 py-2 text-center text-sm font-medium text-stone-900 outline-none transition focus:border-stone-900 dark:border-stone-700 dark:bg-stone-900/60 dark:text-stone-100 dark:focus:border-stone-100",
-          value="\{space.height}",
-          on_change=dispatch.map(value => EditorResize(Y, value)),
-        ),
-      ),
-    ]),
+    if square {
+      editor_size_field(dispatch, "Side length", X, space.width)
+    } else {
+      @html.div(class="grid grid-cols-2 gap-3", [
+        editor_size_field(dispatch, "Width", X, space.width),
+        editor_size_field(dispatch, "Height", Y, space.height),
+      ])
+    },
     @html.div(class="mt-3 grid grid-cols-2 gap-3", [
       opening_input(dispatch, TopSide, "Top x", space.openings.top),
       opening_input(dispatch, RightSide, "Right y", space.openings.right),
       opening_input(dispatch, BottomSide, "Bottom x", space.openings.bottom),
       opening_input(dispatch, LeftSide, "Left y", space.openings.left),
     ]),
-    @html.div(class="mt-3 grid grid-cols-3 gap-2", [
-      editor_grid_button(dispatch, EditorInsert(Y, 0), "+R"),
-      editor_grid_button(dispatch, EditorInsert(Y, 1), "R+"),
-      editor_grid_button(dispatch, EditorDelete(Y), "-R"),
-      editor_grid_button(dispatch, EditorInsert(X, 0), "+C"),
-      editor_grid_button(dispatch, EditorInsert(X, 1), "C+"),
-      editor_grid_button(dispatch, EditorDelete(X), "-C"),
-    ]),
+    @html.div(
+      class="mt-3 grid grid-cols-3 gap-2",
+      if square {
+        [
+          editor_grid_button(dispatch, EditorInsert(X, 0), "+ Row & Col"),
+          editor_grid_button(dispatch, EditorInsert(X, 1), "Row & Col +"),
+          editor_grid_button(dispatch, EditorDelete(X), "− Row & Col"),
+        ]
+      } else {
+        [
+          editor_grid_button(dispatch, EditorInsert(Y, 0), "+R"),
+          editor_grid_button(dispatch, EditorInsert(Y, 1), "R+"),
+          editor_grid_button(dispatch, EditorDelete(Y), "-R"),
+          editor_grid_button(dispatch, EditorInsert(X, 0), "+C"),
+          editor_grid_button(dispatch, EditorInsert(X, 1), "C+"),
+          editor_grid_button(dispatch, EditorDelete(X), "-C"),
+        ]
+      },
+    ),
   ])
 }

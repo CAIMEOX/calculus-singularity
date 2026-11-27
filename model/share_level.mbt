@@ -7,13 +7,18 @@ fn no_space_opening() -> SpaceOpening? {
 }
 
 ///|
-fn share_openings_json(openings : SpaceOpenings) -> Json {
+fn share_openings_json(
+  openings : SpaceOpenings,
+  portal_ids : Map[String, String],
+) -> Json {
   let encode = (value : SpaceOpening?) => {
     match value {
       Some(opening) =>
         Json::array([
           Json::number(opening.offset.to_double()),
-          Json::string(opening.viaPortal),
+          Json::string(
+            portal_ids.get(opening.viaPortal).unwrap_or(opening.viaPortal),
+          ),
         ])
       None => Json::null()
     }
@@ -170,11 +175,11 @@ fn share_target_json(target : Target) -> Json {
 }
 
 ///|
-fn share_space_json(space : Space) -> Json {
+fn share_space_json(space : Space, portal_ids : Map[String, String]) -> Json {
   {
     "w": space.width,
     "h": space.height,
-    "o": share_openings_json(space.openings),
+    "o": share_openings_json(space.openings, portal_ids),
     "b": space.boxes.map(share_box_json),
     "t": space.targets.map(share_target_json),
   }
@@ -182,7 +187,37 @@ fn share_space_json(space : Space) -> Json {
 
 ///|
 fn share_level_json(level : Level) -> Json {
-  let spaces = level.spaces.map(share_space_json)
+  // The compact decoder assigns box and target IDs from their array positions.
+  let portal_ids : Map[String, String] = Map([])
+  for space_id, space in level.spaces {
+    for index, box in space.boxes {
+      if box.kind is SpaceBox(_) {
+        portal_ids[portal_id(space_id, box.id)] = portal_id(
+          space_id,
+          "box_\{index}",
+        )
+      }
+    }
+  }
+  let spaces = level.spaces.map(space => share_space_json(space, portal_ids))
+  let abstractions : Array[Json] = []
+  if level.abstractions is Some(specs) {
+    for spec in specs {
+      if level.spaces.get(spec.space) is Some(space) {
+        let marker = if spec.parameterBoxId is Some(id) &&
+          space.boxes.search_by(box => box.id == id) is Some(index) {
+          Json::string("box_\{index}")
+        } else {
+          Json::null()
+        }
+        abstractions.push([
+          spec.space,
+          share_formula_json(spec.parameter),
+          marker,
+        ])
+      }
+    }
+  }
   {
     "v": SHARE_LEVEL_VERSION,
     "n": level.name,
@@ -194,6 +229,7 @@ fn share_level_json(level : Level) -> Json {
       level.playerStartLoc.pos.y,
     ],
     "s": spaces,
+    "a": abstractions,
   }
 }
 
@@ -310,7 +346,38 @@ fn share_spaces_from_json(jsons : Array[Json]) -> Array[Space]? {
 }
 
 ///|
+fn share_abstractions_from_json(
+  json : Json?,
+  spaces : Array[Space],
+) -> Array[RoomAbstraction]? {
+  guard json is Some(json) else { return Some([]) }
+  guard json is Array(entries) else { return None }
+  let abstractions = []
+  for entry in entries {
+    guard entry is [space_json, parameter_json, marker] &&
+      share_int(space_json) is Some(space) &&
+      share_formula_from_json(parameter_json) is Some(parameter) &&
+      spaces.get(space) is Some(room) else {
+      return None
+    }
+    let parameter_box = match marker {
+      String(id) => Some(id)
+      Null => None
+      // Older shares stored a goal index in this field.
+      Number(_, ..) =>
+        room.boxes
+        .search_by(box => box.kind == Term(parameter))
+        .map(index => room.boxes[index].id)
+      _ => return None
+    }
+    abstractions.push({ space, parameter, parameterBoxId: parameter_box, })
+  }
+  Some(abstractions)
+}
+
+///|
 fn share_level_from_json(json : Json) -> Level? {
+  guard json is Object(fields) else { return None }
   match json {
     {
       "v": Number(version, ..),
@@ -335,7 +402,11 @@ fn share_level_from_json(json : Json) -> Level? {
           Some(player_x),
           Some(player_y),
           Some(spaces),
-        ) =>
+        ) => {
+          guard share_abstractions_from_json(fields.get("a"), spaces)
+            is Some(abstractions) else {
+            return None
+          }
           Some(
             make_space_level(
               0,
@@ -344,8 +415,14 @@ fn share_level_from_json(json : Json) -> Level? {
               root_space,
               { space: player_space, pos: { x: player_x, y: player_y, }, },
               spaces,
+              abstractions?=if abstractions.is_empty() {
+                None
+              } else {
+                Some(abstractions)
+              },
             ),
           )
+        }
         _ => None
       }
     _ => None

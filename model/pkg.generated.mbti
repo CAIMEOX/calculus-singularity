@@ -38,7 +38,7 @@ pub fn load_shared_level(String) -> Level?
 
 pub fn make_single_space_level(Int32, String, String, Int32, Int32, Position, Array[Box], Array[Target]) -> Level
 
-pub fn make_space_level(Int32, String, String, Int32, LocatedPosition, Array[Space]) -> Level
+pub fn make_space_level(Int32, String, String, Int32, LocatedPosition, Array[Space], abstractions? : Array[RoomAbstraction]) -> Level
 
 pub fn model_box_space(GameModel, String) -> Int32?
 
@@ -56,6 +56,8 @@ pub fn model_level_id(GameModel) -> Int32
 
 pub fn model_move_count(GameModel) -> Int32
 
+pub fn model_parameter_box(GameModel, Int32) -> String?
+
 pub fn model_parent_space(GameModel, Int32) -> Int32?
 
 pub fn model_player(GameModel) -> Position
@@ -69,6 +71,8 @@ pub fn model_player_nesting_depth(GameModel) -> Int32
 pub fn model_player_space(GameModel) -> Int32
 
 pub fn model_space(GameModel, Int32) -> Space?
+
+pub fn model_space_abstraction(GameModel, Int32) -> (Formula, Formula?)?
 
 pub fn model_space_player(GameModel, Int32) -> Position?
 
@@ -178,6 +182,7 @@ pub(all) struct Level {
   boxes : Array[Box]
   targets : Array[Target]
   spaces : Array[Space]
+  abstractions : Array[RoomAbstraction]?
 }
 pub fn Level::add_space(Self) -> Self
 pub fn Level::delete_grid(Self, Dim) -> Self
@@ -185,10 +190,13 @@ pub fn Level::delete_space_grid(Self, Int32, Dim) -> Self
 pub fn Level::insert_grid(Self, Dim, Int32) -> Self
 pub fn Level::insert_space_grid(Self, Int32, Dim, Int32) -> Self
 pub fn Level::new_level() -> Self
+pub fn Level::normalize_space_boxes(Self) -> Self
 pub fn Level::resize_level(Self, Dim, Int32) -> Self
 pub fn Level::resize_space(Self, Int32, Dim, Int32) -> Self
+pub fn Level::room_abstraction(Self, Int32) -> RoomAbstraction?
 pub fn Level::set_space_opening(Self, Int32, SpaceSide, SpaceOpening?) -> Self
 pub fn Level::space_count(Self) -> Int32
+pub fn Level::space_is_box(Self, Int32) -> Bool
 pub fn Level::update_cell(Self, Position, Tool, EntityKind) -> Self
 pub fn Level::update_space_cell(Self, Int32, Position, Tool, EntityKind) -> Self
 
@@ -237,6 +245,13 @@ pub(all) struct ReplayData {
   levelId : Int32
   timestamp : Int32
   moves : Array[Direction]
+}
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct RoomAbstraction {
+  space : Int32
+  parameter : Formula
+  parameterBoxId : String?
 }
 
 #derive(Eq)
@@ -291,6 +306,7 @@ pub(all) struct Target {
   position : Position
   requiredKind : EntityKind?
 }
+pub fn Target::accepts(Self, EntityKind) -> Bool
 
 #derive(Eq)
 pub(all) enum Tool {

@@ -84,9 +84,18 @@ test "shared level codec round-trips a compact draft" {
   let encoded = save_shared_level(original)
   assert_false(encoded.contains("+"))
   assert_false(encoded.contains("/"))
-  let decoded = load_shared_level(encoded)
-  assert_true(decoded is Some(_))
-  assert_true(strip_level_ids(decoded.unwrap()) == strip_level_ids(original))
+  let decoded = load_shared_level(encoded).unwrap()
+  let via = "0:\{decoded.spaces[0].boxes[2].id}"
+  let root = original.spaces[0]
+  let inner = original.spaces[1]
+  let expected = {
+    ..original,
+    spaces: [
+      { ..root, openings: { ..root.openings, right: Some(opening(2, via)), }, },
+      { ..inner, openings: { ..inner.openings, left: Some(opening(2, via)), }, },
+    ],
+  }
+  assert_true(strip_level_ids(decoded) == strip_level_ids(expected))
 }
 
 ///|

@@ -1,26 +1,14 @@
 ///|
 priv suberror BoardViewportSubscription {
-  ObserveBoard(String, @rabbita.Emit[ViewportSize])
+  ObserveBoard(@rabbita.Emit[ViewportSize])
 }
 
 ///|
-fn board_viewport_class(mode : PlayLayoutMode) -> String {
-  match mode {
-    Wide => "play-world--wide"
-    Compact => "play-world--compact"
-  }
-}
-
-///|
-fn observe_board_viewport(
-  mode : PlayLayoutMode,
-  emit : @rabbita.Emit[ViewportSize],
-) -> @sub.Sub {
-  let class_name = board_viewport_class(mode)
+fn observe_board_viewport(emit : @rabbita.Emit[ViewportSize]) -> @sub.Sub {
   @sub.custom_sub(
-    class_name,
+    "play-board-viewport",
     Local,
-    ObserveBoard(class_name, emit),
+    ObserveBoard(emit),
     load_board_viewport,
   )
 }
@@ -30,31 +18,24 @@ fn load_board_viewport(
   payload : Error,
   scheduler : &@cmd.Scheduler,
 ) -> @sub.RunningSub? {
-  guard payload is ObserveBoard(class_name, emit) else { return None }
+  guard payload is ObserveBoard(emit) else { return None }
   let tagger = Ref(emit)
-  let stop = watch_board_size(class_name, (width, height) => {
+  let stop = watch_board_size((width, height) => {
     scheduler.add((tagger.val)({ width, height, }))
   })
   Some({
     unload: _ => stop(),
-    update_tagger: next => {
-      if next is ObserveBoard(_, emit) {
-        tagger.val = emit
-      }
-    },
+    update_tagger: next => if next is ObserveBoard(emit) { tagger.val = emit },
   })
 }
 
 ///|
 #cfg(target="js")
-extern "js" fn watch_board_size(
-  class_name : String,
-  resized : (Int32, Int32) -> Unit,
-) -> () -> Unit =
-  #| (className, resized) => {
+extern "js" fn watch_board_size(resized : (Int32, Int32) -> Unit) -> () -> Unit =
+  #| resized => {
   #|   let pending = 0;
   #|   const attach = () => {
-  #|     const board = document.getElementsByClassName(className)[0];
+  #|     const board = document.querySelector(".play-world");
   #|     if (board) observer.observe(board);
   #|     else pending = requestAnimationFrame(attach);
   #|   };
@@ -70,7 +51,7 @@ extern "js" fn watch_board_size(
   #|   });
   #|   const keepBoardInView = event => {
   #|     const arrow = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key);
-  #|     const control = event.target.closest?.("input, textarea, select, [contenteditable]");
+  #|     const control = event.target?.closest?.("input, textarea, select, [contenteditable], dialog, [role=dialog]");
   #|     if (arrow && !control && !event.ctrlKey && !event.metaKey && !event.altKey) {
   #|       event.preventDefault();
   #|     }

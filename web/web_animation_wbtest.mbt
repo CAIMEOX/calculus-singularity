@@ -52,14 +52,15 @@ test "undo retargets the portal and camera from the current frame" {
   assert_near(before_actor.y, after_actor.y)
   assert_near(before_actor.size, after_actor.size)
 
-  let entered_fit = derive_play_layout(halfway, entered_game).boardFit
-  let reversed_fit = derive_play_layout(reversed, reversed.gameModel).boardFit
-  let seen_child = current_camera(halfway, entered_game, entered_fit, true)
+  let entered_fit = fit_play_board(halfway, entered_game)
+  let reversed_fit = fit_play_board(reversed, reversed.gameModel)
+  let seen_child = current_camera(
+    halfway,
+    resting_camera(entered_game, entered_fit, true),
+  )
   let seen_parent = current_camera(
     reversed,
-    reversed.gameModel,
-    reversed_fit,
-    true,
+    resting_camera(reversed.gameModel, reversed_fit, true),
   )
   let geometry = room_inside_host(cell_pose({ x: 3, y: 3, }), 7, 7)
   let child_during_undo = seen_parent.project_room(geometry)

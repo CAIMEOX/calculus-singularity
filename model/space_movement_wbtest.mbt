@@ -337,3 +337,16 @@ test "a cross-portal merge can use an instance created by the move" {
   assert_true(a.travel.crossing is Some(_))
   assert_true(a.mergedInto == Some("a-b") && b.mergedInto == Some("a-b"))
 }
+
+///|
+test "saving and restoring a backup preserves undo and replay" {
+  let initial = reset_level(level_axiom())
+  let first = update_model(initial, Right)
+  let saved = create_backup(first, 73)
+  assert_eq(model_move_count(undo(saved)), 0)
+  let later = update_model(saved, Right)
+  let restored = restore_backup(later, 73)
+  assert_eq(model_move_count(restored), 1)
+  assert_true(model_player(index_history(restored, 0)) == model_player(initial))
+  assert_eq(model_move_count(undo(restored)), 0)
+}

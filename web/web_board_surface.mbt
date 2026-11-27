@@ -134,57 +134,71 @@ fn board_cell_class(target : Target?, is_wall : Bool) -> String {
 }
 
 ///|
-fn board_surface_view(room : Space) -> @html.Html {
+fn play_goal_marker(
+  target : Target,
+  dispatch : @rabbita.Emit[AppMsg],
+  interactive : Bool,
+) -> @html.Html {
+  let symbol = match target.requiredKind {
+    Some(kind) => entity_badge(kind, compact=true)
+    None => @html.span(class="board-target-preview--open", "⊙")
+  }
+  if interactive {
+    let inspection = InspectGoal(target.id)
+    @html.button(
+      class="board-target-preview play-goal-trigger",
+      type_="button",
+      attrs=play_inspection_attrs(
+        dispatch,
+        inspection,
+        "Goal · \{goal_label(target)}",
+      ),
+      on_click=dispatch(ToggleBoardPin(inspection)),
+      symbol,
+    )
+  } else {
+    @html.div(class="board-target-preview pointer-events-none", symbol)
+  }
+}
+
+///|
+fn board_surface_view(
+  room : Space,
+  lookup : BoardLookup,
+  dispatch : @rabbita.Emit[AppMsg],
+  interactive : Bool,
+) -> @html.Html {
   let { width, height, boxes, targets, .. } = room
-  let lookup = build_board_lookup(width, height, boxes, targets)
   let cells : Array[@html.Html] = []
+  let walls : Array[Position] = []
   for y in 0..<height {
     for x in 0..<width {
       let pos : Position = { x, y, }
       let target = find_target_at(width, targets, lookup, pos)
       let box = find_box_at(width, boxes, lookup, pos)
-      let is_wall = match box {
-        Some(b) => is_wall_kind(b.kind)
-        None => false
+      if box is Some({ kind: Wall, .. }) {
+        walls.push(pos)
+        cells.push(@html.div(class="board-cell", empty_children))
+        continue
       }
       let cell_children : Array[@html.Html] = []
-      match target {
-        Some(t) if box is None =>
-          match t.requiredKind {
-            Some(kind) =>
-              cell_children.push(
-                @html.div(
-                  class="board-target-preview pointer-events-none",
-                  entity_badge(kind, compact=true),
-                ),
-              )
-            None =>
-              cell_children.push(
-                @html.span(
-                  class="board-target-preview board-target-preview--open pointer-events-none",
-                  "⊙",
-                ),
-              )
-          }
-        _ => ()
+      if target is Some(target) && box is None {
+        cell_children.push(play_goal_marker(target, dispatch, interactive))
       }
-      match box {
-        Some(_) =>
-          if is_wall {
-            cell_children.push(
-              @html.div(
-                class=wall_class(width, height, boxes, lookup, pos),
-                empty_children,
-              ),
-            )
+      let goal_state = match (target, box) {
+        (Some(target), Some(box)) =>
+          if target.accepts(box.kind) {
+            " play-goal--met"
+          } else {
+            " play-goal--blocked"
           }
-        None => ()
+        _ => ""
       }
-      cells.push(
-        @html.div(class=board_cell_class(target, is_wall), cell_children),
-      )
+      let classes = "\{cell_floor_class(target)}\{goal_state}"
+      cells.push(@html.div(class=classes, cell_children))
     }
   }
+  cells.push(play_wall_view(room, lookup, walls))
   board_surface_grid(width, height, cells)
 }
 

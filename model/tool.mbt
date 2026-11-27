@@ -236,6 +236,7 @@ pub fn model_to_level(model : GameModel, template : Level) -> Level {
     template.rootSpace,
     { space: model_player_space(model), pos: model.snapshot.playerLoc.pos, },
     spaces,
+    abstractions?=template.abstractions,
   )
 }
 

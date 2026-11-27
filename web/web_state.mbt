@@ -105,6 +105,20 @@ priv struct ViewportSize {
 }
 
 ///|
+#derive(Eq)
+priv enum PausePage {
+  PauseActions
+  PauseReplay
+}
+
+///|
+#derive(Eq)
+priv enum BoardInspection {
+  InspectCrate(String)
+  InspectGoal(String)
+}
+
+///|
 priv struct AppModel {
   viewMode : AppViewMode
   currentRoutePath : String
@@ -119,7 +133,9 @@ priv struct AppModel {
   animationTime : Double
   viewport : ViewportSize
   boardViewport : ViewportSize?
-  hoveredBoxId : String?
+  boardHover : BoardInspection?
+  boardPin : BoardInspection?
+  pauseMenu : PausePage?
   showBackups : Bool
   showHelp : Bool
   showLevelComplete : Bool
@@ -140,26 +156,9 @@ impl Eq for AppModel with fn equal(self, other) {
 }
 
 ///|
-#derive(Eq)
-priv enum PlayLayoutMode {
-  Wide
-  Compact
-}
-
-///|
 priv struct BoardFit {
   width : Int32
   height : Int32
-}
-
-///|
-priv struct PlayLayout {
-  mode : PlayLayoutMode
-  boardFit : BoardFit
-  hudWidth : Int32
-  compactHudHeight : Int32
-  replayHeight : Int32
-  shortHeight : Bool
 }
 
 ///|
@@ -168,19 +167,23 @@ priv struct PlayViewData {
   currentStep : Int32
   totalSteps : Int32
   isHistoryView : Bool
-  layout : PlayLayout
+  boardFit : BoardFit
 }
 
 ///|
 priv enum AppMsg {
   RouteChanged(@url.Url)
   OpenMenu
+  OpenPauseMenu
+  OpenPauseReplay
+  ClosePauseMenu
   OpenEditor
   OpenEditorFromPlay
   ReturnFromEditor
   ToggleDarkMode
   DismissNotice(Int32)
-  SetHoveredBox(String?)
+  SetBoardHover(BoardInspection?)
+  ToggleBoardPin(BoardInspection)
   ViewportChanged(ViewportSize)
   BoardViewportChanged(ViewportSize)
   KeyDown(@common.Keyboard)
@@ -271,7 +274,9 @@ fn initial_app_model(
     animationTime: 0.0,
     viewport,
     boardViewport: None,
-    hoveredBoxId: None,
+    boardHover: None,
+    boardPin: None,
+    pauseMenu: None,
     showBackups: false,
     showHelp: false,
     showLevelComplete: false,
@@ -320,125 +325,31 @@ fn fit_board(
 }
 
 ///|
-fn play_layout_mode(viewport : ViewportSize) -> PlayLayoutMode {
-  if viewport.width >= 1240 && viewport.height >= 760 {
-    Wide
-  } else {
-    Compact
-  }
-}
-
-///|
-fn derive_play_layout(model : AppModel, board : GameModel) -> PlayLayout {
-  let viewport = model.viewport
-  let mode = play_layout_mode(viewport)
-  let is_wide = mode == Wide
-  let short_height = viewport.height < 840
-  let hud_width = if viewport.width >= 1500 { 332 } else { 304 }
-  let compact_hud_height = if viewport.height < 760 { 172 } else { 196 }
-  let replay_height = if short_height {
-    if is_wide {
-      178
-    } else {
-      164
-    }
-  } else if is_wide {
-    208
-  } else {
-    188
-  }
-  let chrome_x = if viewport.width >= 1024 {
-    72
-  } else if viewport.width >= 768 {
-    52
-  } else {
-    28
-  }
-  let chrome_y = if viewport.width >= 1024 {
-    56
-  } else if viewport.width >= 768 {
-    42
-  } else {
-    26
-  }
-  let panel_x = if viewport.width >= 1280 {
-    66
-  } else if viewport.width >= 768 {
-    52
-  } else {
-    28
-  }
-  let header_height = if is_wide {
-    if short_height {
-      178
-    } else {
-      206
-    }
-  } else if viewport.width >= 768 {
-    160
-  } else {
-    144
-  }
-  let notice_height = match model.notice {
-    Some(_) => if viewport.width >= 768 { 80 } else { 96 }
-    None => 0
-  }
-  let section_gap = if is_wide { 24 } else { 18 }
-  let stage_padding = if is_wide {
-    40
-  } else if viewport.width >= 768 {
-    30
-  } else {
-    22
-  }
-  let board_margin = if viewport.width >= 768 { 40 } else { 24 }
-  let main_width = @cmp.minimum(viewport.width - chrome_x, 1520)
-  let main_height = viewport.height - chrome_y
-  let body_height = @cmp.maximum(
-    main_height - header_height - notice_height - section_gap,
-    260,
+fn fit_play_board(model : AppModel, board : GameModel) -> BoardFit {
+  let viewport = model.boardViewport.unwrap_or(model.viewport)
+  let margin = if viewport.width < 640 { 28 } else { 64 }
+  fit_board(
+    model_width(board),
+    model_height(board),
+    viewport.width - margin,
+    viewport.height - margin,
   )
-  let stage_column_width = if is_wide {
-    main_width - panel_x - hud_width - section_gap
-  } else {
-    main_width - panel_x
-  }
-  let stage_height = if is_wide {
-    body_height
-  } else {
-    body_height - compact_hud_height - section_gap
-  }
-  let board_viewport = model.boardViewport.unwrap_or({
-    width: stage_column_width - stage_padding,
-    height: stage_height - stage_padding - replay_height - section_gap,
-  })
-  {
-    mode,
-    boardFit: fit_board(
-      model_width(board),
-      model_height(board),
-      board_viewport.width - board_margin,
-      board_viewport.height - board_margin,
-    ),
-    hudWidth: hud_width,
-    compactHudHeight: compact_hud_height,
-    replayHeight: replay_height,
-    shortHeight: short_height,
-  }
 }
 
 ///|
-fn derive_play_view(model : AppModel) -> PlayViewData {
+fn derive_play_view(
+  model : AppModel,
+  display_model : GameModel,
+) -> PlayViewData {
   let total_steps = live_move_count(model)
   let current_step = current_display_step(model)
   let is_history_view = current_step < total_steps
-  let display_model = display_game(model)
   {
     displayModel: display_model,
     currentStep: current_step,
     totalSteps: total_steps,
     isHistoryView: is_history_view,
-    layout: derive_play_layout(model, display_model),
+    boardFit: fit_play_board(model, display_model),
   }
 }
 
@@ -670,7 +581,9 @@ fn route_model(model : AppModel, url : @url.Url) -> AppModel {
     currentRouteUrl: internal_route_url(url),
     currentUrl: Some(url),
     shareCode: None,
-    hoveredBoxId: None,
+    boardHover: None,
+    boardPin: None,
+    pauseMenu: None,
     showBackups: false,
     showHelp: false,
     showLevelComplete: false,
@@ -794,7 +707,14 @@ fn with_game(model : AppModel, next_game : GameModel) -> AppModel {
 
 ///|
 fn with_live_game(model : AppModel, next_game : GameModel) -> AppModel {
-  { ..with_game(model, next_game), historyIndex: None, isPlaying: false, }
+  {
+    ..with_game(model, next_game),
+    historyIndex: None,
+    isPlaying: false,
+    pauseMenu: None,
+    boardHover: None,
+    boardPin: None,
+  }
 }
 
 ///|

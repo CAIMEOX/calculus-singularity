@@ -30,6 +30,7 @@ pub fn make_space_level(
   root_space : Int32,
   player_start : LocatedPosition,
   spaces : Array[Space],
+  abstractions? : Array[RoomAbstraction],
 ) -> Level {
   let safe_root = if root_space >= 0 && root_space < spaces.length() {
     root_space
@@ -37,7 +38,7 @@ pub fn make_space_level(
     0
   }
   let root = spaces[safe_root]
-  {
+  let level : Level = {
     id,
     name,
     description,
@@ -53,7 +54,9 @@ pub fn make_space_level(
     boxes: root.boxes,
     targets: root.targets,
     spaces,
+    abstractions,
   }
+  level.normalize_space_boxes()
 }
 
 ///|
@@ -293,38 +296,17 @@ pub fn Level::resize_space(
   guard space_id >= 0 && space_id < level.spaces.length() else { return level }
   let v = @cmp.maximum(3, @cmp.minimum(MAX_SIZE, val))
   let space = level.spaces[space_id]
-  let within = (pos : Position) => dim.run(pos.x < v, pos.y < v)
-  let boxes = space.boxes.filter(box => within(box.position))
-  let targets = space.targets.filter(target => within(target.position))
-  let next_player = if level.playerStartLoc.space == space_id {
-    match dim {
-      X if level.playerStartLoc.pos.x >= v =>
-        {
-          ..level.playerStartLoc,
-          pos: { x: v - 1, y: level.playerStartLoc.pos.y, },
-        }
-      Y if level.playerStartLoc.pos.y >= v =>
-        {
-          ..level.playerStartLoc,
-          pos: { x: level.playerStartLoc.pos.x, y: v - 1, },
-        }
-      _ => level.playerStartLoc
-    }
-  } else {
-    level.playerStartLoc
-  }
-  sync_space(
-    level,
-    space_id,
-    {
-      ..space,
-      width: dim.run(v, space.width),
-      height: dim.run(space.height, v),
-      boxes,
-      targets,
-    },
-    player_start_loc=next_player,
-  )
+  let square = level.space_is_box(space_id)
+  let width = if square { v } else { dim.run(v, space.width) }
+  let height = if square { v } else { dim.run(space.height, v) }
+  let within = (pos : Position) => pos.x < width && pos.y < height
+  sync_space(level, space_id, {
+    ..space,
+    width,
+    height,
+    boxes: space.boxes.filter(box => within(box.position)),
+    targets: space.targets.filter(target => within(target.position)),
+  })
 }
 
 ///|
@@ -333,7 +315,7 @@ pub fn Level::resize_level(level : Level, dim : Dim, val : Int32) -> Level {
 }
 
 ///|
-pub fn Level::insert_space_grid(
+fn insert_space_grid_axis(
   level : Level,
   space_id : Int32,
   axis : Dim,
@@ -394,16 +376,27 @@ pub fn Level::insert_space_grid(
 }
 
 ///|
+pub fn Level::insert_space_grid(
+  level : Level,
+  space_id : Int32,
+  axis : Dim,
+  offset : Int32,
+) -> Level {
+  let next = insert_space_grid_axis(level, space_id, axis, offset)
+  if level.space_is_box(space_id) && !physical_equal(next, level) {
+    insert_space_grid_axis(next, space_id, axis.run(Y, X), offset)
+  } else {
+    next
+  }
+}
+
+///|
 pub fn Level::insert_grid(level : Level, axis : Dim, offset : Int32) -> Level {
   Level::insert_space_grid(level, level.rootSpace, axis, offset)
 }
 
 ///|
-pub fn Level::delete_space_grid(
-  level : Level,
-  space_id : Int32,
-  axis : Dim,
-) -> Level {
+fn delete_space_grid_axis(level : Level, space_id : Int32, axis : Dim) -> Level {
   guard space_id >= 0 && space_id < level.spaces.length() else { return level }
   let space = level.spaces[space_id]
   let player = if level.playerStartLoc.space == space_id {
@@ -457,6 +450,20 @@ pub fn Level::delete_space_grid(
 }
 
 ///|
+pub fn Level::delete_space_grid(
+  level : Level,
+  space_id : Int32,
+  axis : Dim,
+) -> Level {
+  let next = delete_space_grid_axis(level, space_id, axis)
+  if level.space_is_box(space_id) && !physical_equal(next, level) {
+    delete_space_grid_axis(next, space_id, axis.run(Y, X))
+  } else {
+    next
+  }
+}
+
+///|
 pub fn Level::delete_grid(level : Level, axis : Dim) -> Level {
   Level::delete_space_grid(level, level.rootSpace, axis)
 }
@@ -502,7 +509,12 @@ pub fn Level::update_space_cell(
         kind: selected_piece,
         position: pos,
       })
-      sync_space(level, space_id, { ..space, boxes, })
+      let next = sync_space(level, space_id, { ..space, boxes, })
+      if selected_piece is SpaceBox(_) {
+        next.normalize_space_boxes()
+      } else {
+        next
+      }
     }
     WallTool => {
       let boxes = space.boxes.filter(b => b.position != pos)
@@ -521,12 +533,12 @@ pub fn Level::update_space_cell(
       })
     }
     Target => {
+      let id = space.targets
+        .search_by(target => target.position == pos)
+        .map(index => space.targets[index].id)
+        .unwrap_or("target_\{space_id}_\{pos.x}_\{pos.y}")
       let targets = space.targets.filter(t => t.position != pos)
-      targets.push({
-        id: "target_\{space_id}_\{pos.x}_\{pos.y}",
-        position: pos,
-        requiredKind: Some(selected_piece),
-      })
+      targets.push({ id, position: pos, requiredKind: Some(selected_piece), })
       sync_space(level, space_id, { ..space, targets, })
     }
   }
@@ -549,7 +561,8 @@ pub fn save_level(level : Level) -> String {
 
 ///|
 pub fn load_level(data : String) -> Level? {
-  Some(@json.from_json(@json.parse(data))) catch {
-    _ => None
+  let level : Level = @json.from_json(@json.parse(data)) catch {
+    _ => return None
   }
+  Some(level.normalize_space_boxes())
 }

@@ -6,9 +6,10 @@ const COMPLETED_LEVELS_STORAGE_KEY = "singularity.completed-levels.v1"
 
 ///|
 fn parse_saved_levels(data : String) -> Array[Level] {
-  @json.from_json(@json.parse(data)) catch {
+  let levels : Array[Level] = @json.from_json(@json.parse(data)) catch {
     _ => []
   }
+  levels.map(level => level.normalize_space_boxes())
 }
 
 ///|

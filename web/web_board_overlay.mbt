@@ -5,15 +5,14 @@ const ROOM_CELL_SIZE = 48
 fn actor_style(
   pose : ActorPose,
   layer : Int32,
-  projected_cell : Double,
+  opacity : Double,
 ) -> Array[String] {
   let cell = ROOM_CELL_SIZE.to_double()
-  let detail = (90.0 / (projected_cell * pose.size)).min(1.0)
   [
     "width: \{ROOM_CELL_SIZE}px; height: \{ROOM_CELL_SIZE}px;",
     "transform: translate(\{(pose.x - 0.5) * cell}px, \{(pose.y - 0.5) * cell}px) scale(\{pose.size});",
     "z-index: \{layer};",
-    "--play-actor-ink: \{lerp(0.18, 1.0, detail)}; --play-actor-glyph: \{detail};",
+    "--play-actor-ink: \{opacity};",
   ]
 }
 
@@ -22,12 +21,14 @@ fn room_actor_view(
   id : String,
   kind : EntityKind?,
   pose : ActorPose,
-  projected_cell : Double,
+  opacity : Double,
   dispatch : @rabbita.Emit[AppMsg],
   interactive : Bool,
   hovered : Bool,
   animated : Bool,
+  dark~ : Bool,
   child~ : @html.Html? = None,
+  parameter~ : Bool = false,
 ) -> @html.Html {
   let layer = if kind is Some(SpaceBox(_)) {
     1
@@ -38,32 +39,32 @@ fn room_actor_view(
   }
   let attrs = @html.Attrs::build().attribute("data-piece", id)
   let body = match kind {
-    None =>
-      @html.div(class="player-marker", @html.span(class="player-symbol", "λ"))
-    Some(kind) => {
-      let crate_attrs = @html.Attrs::build()
-      if interactive {
-        ignore(
-          crate_attrs.on_mouseenter(_ => dispatch(SetHoveredBox(Some(id)))),
-        )
-        ignore(crate_attrs.on_mouseleave(_ => dispatch(SetHoveredBox(None))))
-      }
+    None => @html.div(class="player-marker", player_texture_view(dark))
+    Some(kind) if interactive => {
+      let inspection = InspectCrate(id)
       let classes = crate_class(kind, hovered)
-      let classes = if interactive {
-        "\{classes} play-room-crate--interactive"
+      let label = if parameter {
+        "Parameter x · \{entity_text(kind)}"
       } else {
-        classes
+        entity_text(kind)
       }
-      @html.div(
-        class=classes,
-        attrs=crate_attrs,
-        compact_entity_view(kind, thumbnail=child),
+      @html.button(
+        class="\{classes} play-room-crate--interactive",
+        type_="button",
+        attrs=play_inspection_attrs(dispatch, inspection, label),
+        on_click=dispatch(ToggleBoardPin(inspection)),
+        compact_entity_view(kind, dark, thumbnail=child, parameter~),
       )
     }
+    Some(kind) =>
+      @html.div(
+        class=crate_class(kind, false),
+        compact_entity_view(kind, dark, thumbnail=child, parameter~),
+      )
   }
   @html.div(
     class="play-room-actor",
-    style=actor_style(pose, layer, projected_cell),
+    style=actor_style(pose, layer, opacity),
     attrs~,
     body,
   )

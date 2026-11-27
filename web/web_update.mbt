@@ -27,55 +27,59 @@ fn is_duplicate_keydown(
 }
 
 ///|
+fn open_pause_menu(model : AppModel, page : PausePage) -> AppModel {
+  { ..model, pauseMenu: Some(page), isPlaying: false, boardHover: None, }
+}
+
+///|
+fn handle_play_escape(model : AppModel) -> AppModel {
+  if model.showLevelComplete {
+    { ..model, showLevelComplete: false, }
+  } else if model.showHelp {
+    { ..model, showHelp: false, }
+  } else if model.showBackups {
+    { ..model, showBackups: false, }
+  } else if model.pauseMenu is Some(_) {
+    { ..model, pauseMenu: None, }
+  } else {
+    open_pause_menu(model, PauseActions)
+  }
+}
+
+///|
 fn handle_play_keydown(
   model : AppModel,
   keyboard : @common.Keyboard,
 ) -> AppModel {
   let now = now_millis()
-  if is_duplicate_keydown(model, keyboard, now) {
-    model
-  } else if model.showLevelComplete {
-    if keyboard.key() == "Escape" {
-      { ..stamp_keydown(model, keyboard, now), showLevelComplete: false, }
-    } else {
-      stamp_keydown(model, keyboard, now)
-    }
-  } else if model.showHelp {
-    if keyboard.key() == "Escape" {
-      { ..stamp_keydown(model, keyboard, now), showHelp: false, }
-    } else {
-      stamp_keydown(model, keyboard, now)
-    }
-  } else {
-    let model = stamp_keydown(model, keyboard, now)
-    let action = key_control_action(
-      keyboard.key(),
+  guard !is_duplicate_keydown(model, keyboard, now) else { return model }
+  let model = stamp_keydown(model, keyboard, now)
+  let key = keyboard.key()
+  if key == "Escape" {
+    return handle_play_escape(model)
+  }
+  if model.showBackups && (key == "b" || key == "B") {
+    return { ..model, showBackups: false, }
+  }
+  guard !play_overlay_open(model) else { return model }
+  match
+    key_control_action(
+      key,
       keyboard.ctrl_key(),
       keyboard.meta_key(),
       model_is_solved(model.gameModel),
-      model.showBackups,
-    )
-    match action {
-      CloseBackups if model.showBackups => { ..model, showBackups: false, }
-      Undo => with_live_game(model, undo(model.gameModel))
-      Reset => with_live_game(model, reset_level(current_level(model)))
-      OpenBackups => { ..model, showBackups: true, }
-      OpenMenu =>
-        {
-          ..model,
-          viewMode: Menu,
-          historyIndex: None,
-          isPlaying: false,
-          showBackups: false,
-        }
-      None =>
-        match key_to_direction(keyboard.key()) {
-          Some(dir) if !model_is_solved(model.gameModel) =>
-            with_live_game(model, update_model(model.gameModel, dir))
-          _ => model
-        }
-      _ => model
-    }
+      false,
+    ) {
+    Undo => with_live_game(model, undo(model.gameModel))
+    Reset => with_live_game(model, reset_level(current_level(model)))
+    OpenBackups => { ..model, showBackups: true, isPlaying: false, }
+    None =>
+      match key_to_direction(key) {
+        Some(dir) if !model_is_solved(model.gameModel) =>
+          with_live_game(model, update_model(model.gameModel, dir))
+        _ => model
+      }
+    _ => model
   }
 }
 
@@ -155,7 +159,9 @@ fn import_replay(
               },
               isPlaying: replay.moves.length() > 0,
               showBackups: false,
-              hoveredBoxId: None,
+              pauseMenu: None,
+              boardHover: None,
+              boardPin: None,
             }),
           )
         }
@@ -252,7 +258,8 @@ fn finalize_update(
   } else {
     @rabbita.none
   }
-  (@rabbita.batch([cmd, persist_cmd, theme_cmd, route_cmd]), next)
+  let focus_cmd = sync_play_dialog_focus(prev, next)
+  (@rabbita.batch([cmd, persist_cmd, theme_cmd, route_cmd, focus_cmd]), next)
 }
 
 ///|
@@ -264,6 +271,10 @@ fn app_update(
   let (cmd, next) = finalize_update(
     model,
     match msg {
+      RouteChanged(url) if model.currentUrl is Some(_) &&
+        internal_route_url(url) == model.currentRouteUrl =>
+        // The in-app action already applied the game state before pushing the URL.
+        no_cmd({ ..model, currentUrl: Some(url), })
       RouteChanged(url) => no_cmd(route_model(model, url))
       OpenMenu =>
         no_cmd(
@@ -273,11 +284,15 @@ fn app_update(
             shareCode: None,
             historyIndex: None,
             isPlaying: false,
+            pauseMenu: None,
             showBackups: false,
             showHelp: false,
             showLevelComplete: false,
           }),
         )
+      OpenPauseMenu => no_cmd(open_pause_menu(model, PauseActions))
+      OpenPauseReplay => no_cmd(open_pause_menu(model, PauseReplay))
+      ClosePauseMenu => no_cmd({ ..model, pauseMenu: None, })
       OpenEditor =>
         no_cmd(
           clear_notice({
@@ -294,6 +309,7 @@ fn app_update(
             {
               ..model,
               viewMode: Edit,
+              pauseMenu: None,
               showHelp: false,
               showLevelComplete: false,
             },
@@ -312,18 +328,18 @@ fn app_update(
         )
       ToggleDarkMode => no_cmd({ ..model, darkMode: !model.darkMode, })
       DismissNotice(notice_id) => no_cmd(dismiss_notice(model, notice_id))
-      SetHoveredBox(box_id) => no_cmd({ ..model, hoveredBoxId: box_id, })
-      ViewportChanged(viewport) =>
+      SetBoardHover(inspection) => no_cmd({ ..model, boardHover: inspection, })
+      ToggleBoardPin(inspection) =>
         no_cmd({
           ..model,
-          viewport,
-          boardViewport: if play_layout_mode(viewport) ==
-            play_layout_mode(model.viewport) {
-            model.boardViewport
-          } else {
+          boardHover: None,
+          boardPin: if model.boardPin == Some(inspection) {
             None
+          } else {
+            Some(inspection)
           },
         })
+      ViewportChanged(viewport) => no_cmd({ ..model, viewport, })
       BoardViewportChanged(size) =>
         if model.viewMode == Play && model.boardViewport != Some(size) {
           no_cmd({ ..model, boardViewport: Some(size), })
@@ -345,7 +361,13 @@ fn app_update(
             showBackups: false,
           }),
         )
-      OpenBackups => no_cmd({ ..model, showBackups: true, showHelp: false, })
+      OpenBackups =>
+        no_cmd({
+          ..model,
+          showBackups: true,
+          showHelp: false,
+          isPlaying: false,
+        })
       CloseBackups => no_cmd({ ..model, showBackups: false, })
       OpenHelp =>
         no_cmd({
@@ -364,7 +386,6 @@ fn app_update(
               clear_notice({
                 ..with_live_game(model, reset_level(level)),
                 viewMode: Play,
-                hoveredBoxId: None,
                 showBackups: false,
                 showHelp: false,
                 showLevelComplete: false,
@@ -377,6 +398,7 @@ fn app_update(
                 viewMode: Menu,
                 historyIndex: None,
                 isPlaying: false,
+                pauseMenu: None,
                 showBackups: false,
                 showHelp: false,
                 showLevelComplete: false,
@@ -429,9 +451,14 @@ fn app_update(
         } else if model.isPlaying {
           no_cmd({ ..model, isPlaying: false, })
         } else if model.historyIndex is None {
-          no_cmd({ ..model, historyIndex: Some(0), isPlaying: true, })
+          no_cmd({
+            ..model,
+            historyIndex: Some(0),
+            isPlaying: true,
+            pauseMenu: None,
+          })
         } else {
-          no_cmd({ ..model, isPlaying: true, })
+          no_cmd({ ..model, isPlaying: true, pauseMenu: None, })
         }
       ReplayTick => no_cmd(replay_tick(model))
       AnimationFrame(timestamp) =>
@@ -605,7 +632,6 @@ fn app_update(
           clear_notice({
             ..with_live_game(model, reset_level(model.editor.level)),
             viewMode: Play,
-            hoveredBoxId: None,
             showBackups: false,
             showHelp: false,
             showLevelComplete: false,
@@ -705,10 +731,7 @@ fn app_subscriptions(
   if model.viewMode == Play {
     subs.push(@sub.on_key_down(dispatch.map(keyboard => KeyDown(keyboard))))
     subs.push(
-      observe_board_viewport(
-        play_layout_mode(model.viewport),
-        dispatch.map(size => BoardViewportChanged(size)),
-      ),
+      observe_board_viewport(dispatch.map(size => BoardViewportChanged(size))),
     )
   }
   if model.isPlaying {
@@ -716,7 +739,7 @@ fn app_subscriptions(
   }
   if !model.actorMotions.is_empty() || model.cameraMotion is Some(_) {
     subs.push(
-      @sub.on_animation_frame(
+      play_animation_frames(
         dispatch.map(timestamp => AnimationFrame(timestamp)),
       ),
     )

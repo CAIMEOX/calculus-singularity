@@ -13,6 +13,7 @@ struct GameModel {
 struct Backup {
   timestamp : Int32
   model : Snapshot
+  history : List[Snapshot]
 }
 
 ///|
@@ -29,6 +30,7 @@ pub(all) struct Level {
   boxes : Array[Box]
   targets : Array[Target]
   spaces : Array[Space]
+  abstractions : Array[RoomAbstraction]?
 }
 
 ///|
@@ -60,6 +62,14 @@ pub(all) struct Target {
 }
 
 ///|
+pub fn Target::accepts(self : Target, kind : EntityKind) -> Bool {
+  match self.requiredKind {
+    Some(required) => required == kind
+    None => true
+  }
+}
+
+///|
 #derive(Eq)
 struct SpaceSnapshot {
   width : Int32
@@ -67,6 +77,7 @@ struct SpaceSnapshot {
   openings : SpaceOpenings
   boxes : Array[Box]
   targets : FixedArray[Target]
+  abstraction : RoomAbstraction?
 }
 
 ///|
@@ -734,13 +745,15 @@ pub fn compose_entities(
 
 ///|
 pub fn reset_level(level : Level) -> GameModel {
+  let level = level.normalize_space_boxes()
   let (portals, instances, player_loc) = initial_runtime_state(level)
-  let spaces : Array[SpaceSnapshot] = level.spaces.map(space => {
+  let spaces : Array[SpaceSnapshot] = level.spaces.mapi((space_id, space) => {
     width: space.width,
     height: space.height,
     openings: space.openings,
     boxes: space.boxes.copy(),
     targets: FixedArray::from_array(space.targets),
+    abstraction: level.room_abstraction(space_id),
   })
   let snapshot = snapshot_sync_active_space({
     levelId: level.id,
@@ -771,9 +784,11 @@ pub fn undo(model : GameModel) -> GameModel {
 ///|
 pub fn create_backup(model : GameModel, timestamp : Int32) -> GameModel {
   {
-    snapshot: model.snapshot,
-    history: List([]),
-    backups: cons({ timestamp, model: model.snapshot.copy(), }, model.backups),
+    ..model,
+    backups: cons(
+      { timestamp, model: model.snapshot.copy(), history: model.history, },
+      model.backups,
+    ),
   }
 }
 
@@ -781,7 +796,7 @@ pub fn create_backup(model : GameModel, timestamp : Int32) -> GameModel {
 pub fn restore_backup(model : GameModel, id : Int32) -> GameModel {
   let backup = model.backups.find(b => b.timestamp == id)
   guard backup is Some(b) else { model }
-  { snapshot: b.model, history: List([]), backups: model.backups, }
+  { snapshot: b.model, history: b.history, backups: model.backups, }
 }
 
 ///|
@@ -808,12 +823,7 @@ fn GameModel::check_win_condition(model : GameModel) -> GameModel {
         lookup,
         target.position,
       )
-      let target_satisfied = match (box_at_target, target.requiredKind) {
-        (Some(b), Some(req_kind)) => b.kind == req_kind
-        (Some(_), None) => true
-        _ => false
-      }
-      if target_satisfied {
+      if box_at_target is Some(box) && target.accepts(box.kind) {
         ()
       } else {
         solved = false
@@ -1105,12 +1115,22 @@ fn snapshot_try_enter_blocked_space(
 fn snapshot_squish_chain(
   snapshot : Snapshot,
   chain : Array[LocatedBox],
+  dir : Direction,
   moves : Array[BoxMove],
 ) -> Snapshot? {
   guard chain.length() >= 2 else { return None }
   let pusher_box = chain[0]
   let pushee_box = chain[1]
-  let new_kind = compose_entities(pusher_box.box.kind, pushee_box.box.kind)
+  let new_kind = match pushee_box.box.kind {
+    SpaceBox(child_space) =>
+      abstraction_application_kind(
+        snapshot,
+        pusher_box.box.kind,
+        child_space,
+        dir,
+      )
+    kind => compose_entities(pusher_box.box.kind, kind)
+  }
   match new_kind {
     None => None
     Some(k) => {
@@ -1160,10 +1180,26 @@ fn snapshot_squish_chain(
       let merged_boxes = spaces[pushee_space].boxes.copy()
       merged_boxes.push(merged_box)
       spaces.set(pushee_space, { ..spaces[pushee_space], boxes: merged_boxes, })
+      let portals = match pushee_box.box.kind {
+        SpaceBox(child_space) => {
+          let consumed = portal_id(pushee_space, pushee_box.box.id)
+          if child_space != snapshot.rootSpace &&
+            !spaces.any(space => boxes_reference_space(space.boxes, child_space)) {
+            // A room with no remaining host cannot contribute goals.
+            spaces[child_space] = {
+              ..spaces[child_space],
+              targets: FixedArray::from_array([]),
+            }
+          }
+          snapshot.portals.filter(portal => portal.id != consumed)
+        }
+        _ => snapshot.portals
+      }
       Some(
         snapshot_sync_active_space({
           ..snapshot,
           spaces,
+          portals,
           playerLoc: { ..pusher_box.loc, pos: pusher_box.box.position, },
         }),
       )
@@ -1216,7 +1252,7 @@ pub fn update_model(model : GameModel, dir : Direction) -> GameModel {
         Some(next_snapshot) =>
           commit_player_move(model, next_snapshot, dir, moves).check_win_condition()
         None =>
-          match snapshot_squish_chain(scanned_snapshot, chain, moves) {
+          match snapshot_squish_chain(scanned_snapshot, chain, dir, moves) {
             Some(next_snapshot) =>
               commit_player_move(model, next_snapshot, dir, moves).check_win_condition()
             None => model
